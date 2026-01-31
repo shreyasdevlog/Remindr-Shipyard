@@ -26,11 +26,15 @@ import {
   deleteGuestReminder,
   getGuestReminder,
 } from '@/lib/guestMode';
+import { useSubscription } from '@/lib/subscription';
+import { ProPaywall } from '@/components/ProPaywall';
+import { isRecurrenceRuleLocked } from '@/lib/featureGating';
 
 type RecurrenceType = 'none' | 'daily' | 'weekdays' | 'weekly';
 
 export default function CreateReminderScreen() {
   const { user } = useAuth();
+  const { isPro } = useSubscription();
   const router = useRouter();
   const params = useLocalSearchParams();
   const editingId = params.id as string | undefined;
@@ -45,6 +49,7 @@ export default function CreateReminderScreen() {
   const [loading, setLoading] = useState(false);
   const [loadingReminder, setLoadingReminder] = useState(false);
   const [isGuest, setIsGuest] = useState(false);
+  const [paywallVisible, setPaywallVisible] = useState(false);
 
   const loadReminder = useCallback(async () => {
     if (!editingId) return;
@@ -423,28 +428,43 @@ export default function CreateReminderScreen() {
         <View style={styles.section}>
           <Text style={styles.label}>Repeat</Text>
           <View style={styles.repeatOptions}>
-            {(['none', 'daily', 'weekdays', 'weekly'] as RecurrenceType[]).map((option) => (
-              <TouchableOpacity
-                key={option}
-                style={[
-                  styles.repeatOption,
-                  recurrence === option && styles.repeatOptionActive,
-                ]}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  setRecurrence(option);
-                }}
-              >
-                <Text
+            {(['none', 'daily', 'weekdays', 'weekly'] as RecurrenceType[]).map((option) => {
+              const isLocked = isRecurrenceRuleLocked(option, isPro);
+              return (
+                <TouchableOpacity
+                  key={option}
                   style={[
-                    styles.repeatOptionText,
-                    recurrence === option && styles.repeatOptionTextActive,
+                    styles.repeatOption,
+                    recurrence === option && styles.repeatOptionActive,
+                    isLocked && styles.repeatOptionLocked,
                   ]}
+                  onPress={() => {
+                    if (isLocked) {
+                      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+                      setPaywallVisible(true);
+                      return;
+                    }
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setRecurrence(option);
+                  }}
                 >
-                  {option === 'none' ? 'None' : option.charAt(0).toUpperCase() + option.slice(1)}
-                </Text>
-              </TouchableOpacity>
-            ))}
+                  <Text
+                    style={[
+                      styles.repeatOptionText,
+                      recurrence === option && styles.repeatOptionTextActive,
+                      isLocked && styles.repeatOptionTextLocked,
+                    ]}
+                  >
+                    {option === 'none' ? 'None' : option.charAt(0).toUpperCase() + option.slice(1)}
+                  </Text>
+                  {isLocked && (
+                    <View style={styles.lockIcon}>
+                      <Ionicons name="star" size={12} color="#FFD700" />
+                    </View>
+                  )}
+                </TouchableOpacity>
+              );
+            })}
           </View>
         </View>
 
@@ -474,6 +494,11 @@ export default function CreateReminderScreen() {
 
         <View style={{ height: 120 }} />
       </ScrollView>
+
+      <ProPaywall
+        visible={paywallVisible}
+        onClose={() => setPaywallVisible(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -578,6 +603,24 @@ const styles = StyleSheet.create({
   },
   repeatOptionTextActive: {
     color: '#FFFFFF',
+  },
+  repeatOptionLocked: {
+    opacity: 0.5,
+  },
+  repeatOptionTextLocked: {
+    color: colors.textTertiary,
+  },
+  lockIcon: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    width: 18,
+    height: 18,
+    borderRadius: borderRadius.full,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadows.card,
   },
   saveButton: {
     backgroundColor: colors.accent,

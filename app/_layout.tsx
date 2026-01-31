@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
 import { setupNotificationCategories, handleNotificationAction } from '@/lib/notifications';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SubscriptionProvider } from '@/lib/subscription';
 
 // Configure notification behavior
 Notifications.setNotificationHandler({
@@ -101,12 +102,14 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <StatusBar style="dark" />
       <SimpleAuthProvider>
-        <NavigationHandler />
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
-        </Stack>
+        <SubscriptionProvider>
+          <NavigationHandler />
+          <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
+          </Stack>
+        </SubscriptionProvider>
       </SimpleAuthProvider>
     </GestureHandlerRootView>
   );

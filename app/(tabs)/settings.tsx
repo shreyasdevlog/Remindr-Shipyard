@@ -16,12 +16,16 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { isGuestMode, disableGuestMode } from '@/lib/guestMode';
+import { useSubscription } from '@/lib/subscription';
+import { ProPaywall } from '@/components/ProPaywall';
 
 export default function SettingsScreen() {
   const { user: authUser, isGuest: authIsGuest } = useAuth();
+  const { isPro, proExpiryDate, manageSubscription } = useSubscription();
   const [userProfile, setUserProfile] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [isGuest, setIsGuest] = useState(false);
+  const [paywallVisible, setPaywallVisible] = useState(false);
   const router = useRouter();
 
   const loadUserProfile = useCallback(async () => {
@@ -139,6 +143,107 @@ export default function SettingsScreen() {
       </View>
 
       <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
+        {/* Subscription Section */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Subscription</Text>
+
+          <View style={styles.card}>
+            {isPro ? (
+              /* Pro User Card */
+              <>
+                <View style={styles.proCard}>
+                  <View style={styles.proHeader}>
+                    <View style={styles.proIconContainer}>
+                      <Ionicons name="star" size={32} color="#FFD700" />
+                    </View>
+                    <View style={styles.proInfo}>
+                      <Text style={styles.proTitle}>Pro Active</Text>
+                      <Text style={styles.proSubtitle}>
+                        {proExpiryDate
+                          ? `Active until ${new Date(proExpiryDate).toLocaleDateString('en-US', {
+                              month: 'short',
+                              day: 'numeric',
+                              year: 'numeric',
+                            })}`
+                          : 'Lifetime access'}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={[styles.divider, { marginVertical: spacing.md, marginLeft: 0 }]} />
+
+                  <View style={styles.proFeaturesList}>
+                    <View style={styles.proFeature}>
+                      <Ionicons name="checkmark-circle" size={20} color={colors.completed} />
+                      <Text style={styles.proFeatureText}>Custom snooze presets</Text>
+                    </View>
+                    <View style={styles.proFeature}>
+                      <Ionicons name="checkmark-circle" size={20} color={colors.completed} />
+                      <Text style={styles.proFeatureText}>Advanced recurrence rules</Text>
+                    </View>
+                    <View style={styles.proFeature}>
+                      <Ionicons name="checkmark-circle" size={20} color={colors.completed} />
+                      <Text style={styles.proFeatureText}>Unlimited devices</Text>
+                    </View>
+                  </View>
+
+                  <TouchableOpacity
+                    style={styles.manageButton}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      manageSubscription();
+                    }}
+                  >
+                    <Ionicons name="settings-outline" size={20} color={colors.accent} />
+                    <Text style={styles.manageButtonText}>Manage Subscription</Text>
+                  </TouchableOpacity>
+                </View>
+              </>
+            ) : (
+              /* Free User Upgrade Card */
+              <View style={styles.upgradeCard}>
+                <View style={styles.upgradeHeader}>
+                  <View style={styles.upgradeIconContainer}>
+                    <Ionicons name="star-outline" size={32} color={colors.accent} />
+                  </View>
+                  <View style={styles.upgradeInfo}>
+                    <Text style={styles.upgradeTitle}>Upgrade to Pro</Text>
+                    <Text style={styles.upgradeSubtitle}>Unlock all features</Text>
+                  </View>
+                </View>
+
+                <View style={[styles.divider, { marginVertical: spacing.md, marginLeft: 0 }]} />
+
+                <View style={styles.upgradeFeaturesList}>
+                  <View style={styles.upgradeFeature}>
+                    <Ionicons name="time" size={18} color={colors.accent} />
+                    <Text style={styles.upgradeFeatureText}>Custom snooze presets</Text>
+                  </View>
+                  <View style={styles.upgradeFeature}>
+                    <Ionicons name="repeat" size={18} color={colors.accent} />
+                    <Text style={styles.upgradeFeatureText}>Advanced recurrence rules</Text>
+                  </View>
+                  <View style={styles.upgradeFeature}>
+                    <Ionicons name="phone-portrait" size={18} color={colors.accent} />
+                    <Text style={styles.upgradeFeatureText}>Unlimited devices</Text>
+                  </View>
+                </View>
+
+                <TouchableOpacity
+                  style={styles.upgradeButton}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                    setPaywallVisible(true);
+                  }}
+                >
+                  <Ionicons name="star" size={20} color="#FFFFFF" />
+                  <Text style={styles.upgradeButtonText}>Upgrade to Pro $4.99/mo</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          </View>
+        </View>
+
         {/* Account Section */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Account</Text>
@@ -271,6 +376,11 @@ export default function SettingsScreen() {
 
         <View style={{ height: 120 }} />
       </ScrollView>
+
+      <ProPaywall
+        visible={paywallVisible}
+        onClose={() => setPaywallVisible(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -444,5 +554,103 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: fontSize.md,
     fontWeight: fontWeight.semibold,
+  },
+  proCard: {
+    padding: spacing.md,
+  },
+  proHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  proIconContainer: {
+    width: 56,
+    height: 56,
+    borderRadius: borderRadius.lg,
+    backgroundColor: colors.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: spacing.md,
+  },
+  proInfo: {
+    flex: 1,
+  },
+  proTitle: {
+    fontSize: fontSize.lg,
+    fontWeight: fontWeight.bold,
+    color: colors.textPrimary,
+    marginBottom: 2,
+  },
+  proSubtitle: {
+    fontSize: fontSize.sm,
+    color: colors.textSecondary,
+  },
+  proFeaturesList: {
+    marginBottom: spacing.md,
+  },
+  proFeature: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing.sm,
+  },
+  proFeatureText: {
+    fontSize: fontSize.sm,
+    color: colors.textSecondary,
+    marginLeft: spacing.sm,
+  },
+  manageButton: {
+    backgroundColor: colors.background,
+    borderRadius: borderRadius.md,
+    padding: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
+  manageButtonText: {
+    color: colors.accent,
+    fontSize: fontSize.md,
+    fontWeight: fontWeight.semibold,
+  },
+  upgradeCard: {
+    padding: spacing.md,
+  },
+  upgradeHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  upgradeIconContainer: {
+    width: 56,
+    height: 56,
+    borderRadius: borderRadius.lg,
+    backgroundColor: colors.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: spacing.md,
+  },
+  upgradeInfo: {
+    flex: 1,
+  },
+  upgradeTitle: {
+    fontSize: fontSize.lg,
+    fontWeight: fontWeight.bold,
+    color: colors.textPrimary,
+    marginBottom: 2,
+  },
+  upgradeSubtitle: {
+    fontSize: fontSize.sm,
+    color: colors.textSecondary,
+  },
+  upgradeFeaturesList: {
+    marginBottom: spacing.md,
+  },
+  upgradeFeature: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing.sm,
+  },
+  upgradeFeatureText: {
+    fontSize: fontSize.sm,
+    color: colors.textSecondary,
+    marginLeft: spacing.sm,
   },
 });

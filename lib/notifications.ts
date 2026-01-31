@@ -145,17 +145,28 @@ export async function snoozeReminder(reminderId: string, snoozeUntil: Date) {
     .eq('id', reminderId);
 }
 
-export function getSnoozeOptions() {
+export interface SnoozeOption {
+  label: string;
+  value: Date;
+  preset: '15m' | '1h' | 'tonight' | 'tomorrow';
+  isProFeature: boolean;
+}
+
+export function getSnoozeOptions(isPro: boolean = false): SnoozeOption[] {
   const now = new Date();
 
-  return [
+  const allOptions: SnoozeOption[] = [
     {
       label: '15 minutes',
       value: new Date(now.getTime() + 15 * 60 * 1000),
+      preset: '15m',
+      isProFeature: false,
     },
     {
       label: '1 hour',
       value: new Date(now.getTime() + 60 * 60 * 1000),
+      preset: '1h',
+      isProFeature: false,
     },
     {
       label: 'Tonight (9:00 PM)',
@@ -167,6 +178,8 @@ export function getSnoozeOptions() {
         }
         return tonight;
       })(),
+      preset: 'tonight',
+      isProFeature: true,
     },
     {
       label: 'Tomorrow Morning (9:00 AM)',
@@ -176,6 +189,15 @@ export function getSnoozeOptions() {
         tomorrow.setHours(9, 0, 0, 0);
         return tomorrow;
       })(),
+      preset: 'tomorrow',
+      isProFeature: true,
     },
   ];
+
+  // Filter based on Pro status
+  if (!isPro) {
+    return allOptions.filter((option) => !option.isProFeature);
+  }
+
+  return allOptions;
 }

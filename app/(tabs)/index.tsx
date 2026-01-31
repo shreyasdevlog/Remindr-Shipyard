@@ -30,6 +30,8 @@ import {
   getGuestReminders,
   updateGuestReminder,
 } from '@/lib/guestMode';
+import { useSubscription } from '@/lib/subscription';
+import { ProPaywall } from '@/components/ProPaywall';
 
 interface ReminderGroup {
   title: string;
@@ -39,6 +41,7 @@ interface ReminderGroup {
 
 export default function HomeScreen() {
   const { user } = useAuth();
+  const { isPro } = useSubscription();
   const router = useRouter();
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [loading, setLoading] = useState(true);
@@ -46,6 +49,7 @@ export default function HomeScreen() {
   const [snoozeSheetVisible, setSnoozeSheetVisible] = useState(false);
   const [selectedReminder, setSelectedReminder] = useState<Reminder | null>(null);
   const [isGuest, setIsGuest] = useState(false);
+  const [paywallVisible, setPaywallVisible] = useState(false);
 
   const loadReminders = useCallback(async () => {
     const guestMode = await isGuestMode();
@@ -272,10 +276,18 @@ export default function HomeScreen() {
         visible={snoozeSheetVisible}
         onClose={() => setSnoozeSheetVisible(false)}
         onSelect={handleSnoozeSelect}
-        options={getSnoozeOptions().map((opt) => ({
-          ...opt,
+        onUpgradeRequired={() => setPaywallVisible(true)}
+        options={getSnoozeOptions(isPro).map((opt) => ({
+          label: opt.label,
+          value: opt.value,
           icon: 'time-outline',
+          isProFeature: opt.isProFeature,
         }))}
+      />
+
+      <ProPaywall
+        visible={paywallVisible}
+        onClose={() => setPaywallVisible(false)}
       />
     </SafeAreaView>
   );

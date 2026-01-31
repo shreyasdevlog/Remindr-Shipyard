@@ -9,21 +9,30 @@ interface SnoozeOption {
   label: string;
   value: Date;
   icon: string;
+  isProFeature?: boolean;
 }
 
 interface SnoozeSheetProps {
   visible: boolean;
   onClose: () => void;
   onSelect: (date: Date) => void;
+  onUpgradeRequired?: () => void;
   options: SnoozeOption[];
 }
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-export function SnoozeSheet({ visible, onClose, onSelect, options }: SnoozeSheetProps) {
-  const handleSelect = (date: Date) => {
+export function SnoozeSheet({ visible, onClose, onSelect, onUpgradeRequired, options }: SnoozeSheetProps) {
+  const handleSelect = (option: SnoozeOption) => {
+    if (option.isProFeature) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      onClose();
+      onUpgradeRequired?.();
+      return;
+    }
+
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    onSelect(date);
+    onSelect(option.value);
     onClose();
   };
 
@@ -60,16 +69,35 @@ export function SnoozeSheet({ visible, onClose, onSelect, options }: SnoozeSheet
               {options.map((option, index) => (
                 <TouchableOpacity
                   key={index}
-                  style={styles.option}
-                  onPress={() => handleSelect(option.value)}
+                  style={[styles.option, option.isProFeature && styles.optionLocked]}
+                  onPress={() => handleSelect(option)}
                 >
                   <View style={styles.optionContent}>
-                    <View style={styles.optionIconContainer}>
-                      <Ionicons name={option.icon as any} size={20} color={colors.accent} />
+                    <View style={[
+                      styles.optionIconContainer,
+                      option.isProFeature && styles.optionIconContainerLocked
+                    ]}>
+                      <Ionicons
+                        name={option.icon as any}
+                        size={20}
+                        color={option.isProFeature ? colors.textTertiary : colors.accent}
+                      />
                     </View>
-                    <Text style={styles.optionLabel}>{option.label}</Text>
+                    <Text style={[
+                      styles.optionLabel,
+                      option.isProFeature && styles.optionLabelLocked
+                    ]}>
+                      {option.label}
+                    </Text>
                   </View>
-                  <Ionicons name="chevron-forward" size={20} color={colors.textTertiary} />
+                  {option.isProFeature ? (
+                    <View style={styles.proBadge}>
+                      <Ionicons name="star" size={14} color="#FFD700" />
+                      <Text style={styles.proText}>PRO</Text>
+                    </View>
+                  ) : (
+                    <Ionicons name="chevron-forward" size={20} color={colors.textTertiary} />
+                  )}
                 </TouchableOpacity>
               ))}
             </View>
@@ -166,6 +194,29 @@ const styles = StyleSheet.create({
   cancelButtonText: {
     fontSize: fontSize.md,
     fontWeight: fontWeight.semibold,
+    color: colors.textPrimary,
+  },
+  optionLocked: {
+    opacity: 0.6,
+  },
+  optionIconContainerLocked: {
+    backgroundColor: colors.divider,
+  },
+  optionLabelLocked: {
+    color: colors.textTertiary,
+  },
+  proBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.background,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: borderRadius.sm,
+    gap: 4,
+  },
+  proText: {
+    fontSize: fontSize.xs,
+    fontWeight: fontWeight.bold,
     color: colors.textPrimary,
   },
 });
