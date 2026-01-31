@@ -12,6 +12,7 @@ import { useAuth } from '@fastshot/auth';
 import { supabase, Reminder } from '@/lib/supabase';
 import { colors, spacing, borderRadius, fontSize, fontWeight, shadows } from '@/lib/theme';
 import { Ionicons } from '@expo/vector-icons';
+import { isGuestMode, getGuestReminders } from '@/lib/guestMode';
 
 export default function HistoryScreen() {
   const { user } = useAuth();
@@ -20,20 +21,35 @@ export default function HistoryScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   const loadCompletedReminders = useCallback(async () => {
-    if (!user) return;
+    const guestMode = await isGuestMode();
 
     try {
-      const { data, error } = await supabase
-        .from('reminders')
-        .select('*')
-        .eq('user_id', user.id)
-        .eq('status', 'completed')
-        .order('completed_at', { ascending: false })
-        .limit(50);
+      if (guestMode) {
+        // Load completed guest reminders
+        const guestReminders = await getGuestReminders();
+        const completed = guestReminders
+          .filter((r) => r.status === 'completed')
+          .sort((a, b) => {
+            const dateA = a.completed_at ? new Date(a.completed_at).getTime() : 0;
+            const dateB = b.completed_at ? new Date(b.completed_at).getTime() : 0;
+            return dateB - dateA;
+          })
+          .slice(0, 50);
+        setCompletedReminders(completed as any);
+      } else if (user) {
+        // Load authenticated completed reminders
+        const { data, error } = await supabase
+          .from('reminders')
+          .select('*')
+          .eq('user_id', user.id)
+          .eq('status', 'completed')
+          .order('completed_at', { ascending: false })
+          .limit(50);
 
-      if (error) throw error;
+        if (error) throw error;
 
-      setCompletedReminders(data || []);
+        setCompletedReminders(data || []);
+      }
     } catch (error) {
       console.error('Error loading history:', error);
     } finally {

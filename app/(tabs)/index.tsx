@@ -25,6 +25,11 @@ import Animated, {
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { SnoozeSheet } from '@/components/SnoozeSheet';
 import { snoozeReminder, getSnoozeOptions } from '@/lib/notifications';
+import {
+  isGuestMode,
+  getGuestReminders,
+  updateGuestReminder,
+} from '@/lib/guestMode';
 
 interface ReminderGroup {
   title: string;
@@ -40,21 +45,33 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [snoozeSheetVisible, setSnoozeSheetVisible] = useState(false);
   const [selectedReminder, setSelectedReminder] = useState<Reminder | null>(null);
+  const [isGuest, setIsGuest] = useState(false);
 
   const loadReminders = useCallback(async () => {
-    if (!user) return;
+    const guestMode = await isGuestMode();
+    setIsGuest(guestMode);
 
     try {
-      const { data, error } = await supabase
-        .from('reminders')
-        .select('*')
-        .eq('user_id', user.id)
-        .in('status', ['pending', 'snoozed'])
-        .order('scheduled_at', { ascending: true });
+      if (guestMode) {
+        // Load guest reminders from AsyncStorage
+        const guestReminders = await getGuestReminders();
+        const activeReminders = guestReminders.filter(
+          (r) => r.status === 'pending' || r.status === 'snoozed'
+        );
+        setReminders(activeReminders as any);
+      } else if (user) {
+        // Load authenticated reminders from Supabase
+        const { data, error } = await supabase
+          .from('reminders')
+          .select('*')
+          .eq('user_id', user.id)
+          .in('status', ['pending', 'snoozed'])
+          .order('scheduled_at', { ascending: true });
 
-      if (error) throw error;
+        if (error) throw error;
 
-      setReminders(data || []);
+        setReminders(data || []);
+      }
     } catch (error) {
       console.error('Error loading reminders:', error);
       Alert.alert('Error', 'Failed to load reminders');
@@ -67,8 +84,8 @@ export default function HomeScreen() {
   useEffect(() => {
     loadReminders();
 
-    // Update last_sync_at
-    if (user) {
+    // Update last_sync_at for authenticated users
+    if (user && !isGuest) {
       supabase
         .from('users')
         .update({ last_sync_at: new Date().toISOString() })
@@ -76,27 +93,29 @@ export default function HomeScreen() {
         .then();
     }
 
-    // Set up real-time subscription
-    const channel = supabase
-      .channel('reminders-changes')
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'reminders',
-          filter: `user_id=eq.${user?.id}`,
-        },
-        () => {
-          loadReminders();
-        }
-      )
-      .subscribe();
+    // Set up real-time subscription only for authenticated users
+    if (user && !isGuest) {
+      const channel = supabase
+        .channel('reminders-changes')
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'reminders',
+            filter: `user_id=eq.${user?.id}`,
+          },
+          () => {
+            loadReminders();
+          }
+        )
+        .subscribe();
 
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [user, loadReminders]);
+      return () => {
+        supabase.removeChannel(channel);
+      };
+    }
+  }, [user, isGuest, loadReminders]);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
@@ -107,15 +126,24 @@ export default function HomeScreen() {
     try {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
-      const { error } = await supabase
-        .from('reminders')
-        .update({
+      if (isGuest) {
+        // Update guest reminder
+        await updateGuestReminder(reminder.id, {
           status: 'completed',
           completed_at: new Date().toISOString(),
-        })
-        .eq('id', reminder.id);
+        });
+      } else {
+        // Update Supabase reminder
+        const { error } = await supabase
+          .from('reminders')
+          .update({
+            status: 'completed',
+            completed_at: new Date().toISOString(),
+          })
+          .eq('id', reminder.id);
 
-      if (error) throw error;
+        if (error) throw error;
+      }
 
       setReminders((prev) => prev.filter((r) => r.id !== reminder.id));
     } catch (error) {
@@ -133,7 +161,17 @@ export default function HomeScreen() {
     if (!selectedReminder) return;
 
     try {
-      await snoozeReminder(selectedReminder.id, snoozeUntil);
+      if (isGuest) {
+        // Update guest reminder
+        await updateGuestReminder(selectedReminder.id, {
+          status: 'snoozed',
+          scheduled_at: snoozeUntil.toISOString(),
+        });
+      } else {
+        // Use Supabase snooze
+        await snoozeReminder(selectedReminder.id, snoozeUntil);
+      }
+
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setReminders((prev) => prev.filter((r) => r.id !== selectedReminder.id));
     } catch (error) {

@@ -14,14 +14,29 @@ import { supabase, User } from '@/lib/supabase';
 import { colors, spacing, borderRadius, fontSize, fontWeight, shadows } from '@/lib/theme';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
+import { isGuestMode, disableGuestMode } from '@/lib/guestMode';
 
 export default function SettingsScreen() {
   const { user: authUser, signOut } = useAuth();
   const [userProfile, setUserProfile] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isGuest, setIsGuest] = useState(false);
+  const router = useRouter();
 
   const loadUserProfile = useCallback(async () => {
-    if (!authUser) return;
+    const guestMode = await isGuestMode();
+    setIsGuest(guestMode);
+
+    if (guestMode) {
+      setLoading(false);
+      return;
+    }
+
+    if (!authUser) {
+      setLoading(false);
+      return;
+    }
 
     try {
       const { data, error } = await supabase
@@ -67,6 +82,29 @@ export default function SettingsScreen() {
     );
   };
 
+  const handleExitGuestMode = async () => {
+    Alert.alert(
+      'Exit Guest Mode',
+      'Exit guest mode and go to sign in? Your local data will be preserved.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Go to Sign In',
+          onPress: async () => {
+            try {
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              await disableGuestMode();
+              router.replace('/(auth)/login');
+            } catch (error) {
+              console.error('Error exiting guest mode:', error);
+              Alert.alert('Error', 'Failed to exit guest mode');
+            }
+          },
+        },
+      ]
+    );
+  };
+
   const formatLastSync = (dateString: string) => {
     const date = new Date(dateString);
     const now = new Date();
@@ -104,33 +142,76 @@ export default function SettingsScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Account</Text>
 
-          <View style={styles.card}>
-            <View style={styles.settingRow}>
-              <View style={styles.iconContainer}>
-                <Ionicons name="person" size={20} color={colors.accent} />
-              </View>
-              <View style={styles.settingContent}>
-                <Text style={styles.settingLabel}>Email</Text>
-                <Text style={styles.settingValue}>{authUser?.email}</Text>
+          {isGuest ? (
+            /* Guest Mode Card */
+            <View style={styles.card}>
+              <View style={styles.guestModeCard}>
+                <View style={styles.guestHeader}>
+                  <View style={styles.guestIconContainer}>
+                    <Ionicons name="person-outline" size={32} color={colors.accent} />
+                  </View>
+                  <View style={styles.guestInfo}>
+                    <Text style={styles.guestModeTitle}>Guest Mode</Text>
+                    <Text style={styles.guestModeSubtitle}>Your data is stored locally</Text>
+                  </View>
+                </View>
+
+                <View style={[styles.divider, { marginVertical: spacing.md, marginLeft: 0 }]} />
+
+                <View style={styles.guestFeaturesList}>
+                  <View style={styles.guestFeature}>
+                    <Ionicons name="checkmark-circle" size={20} color={colors.completed} />
+                    <Text style={styles.guestFeatureText}>Full app functionality</Text>
+                  </View>
+                  <View style={styles.guestFeature}>
+                    <Ionicons name="close-circle" size={20} color={colors.textTertiary} />
+                    <Text style={styles.guestFeatureText}>No cloud sync</Text>
+                  </View>
+                  <View style={styles.guestFeature}>
+                    <Ionicons name="close-circle" size={20} color={colors.textTertiary} />
+                    <Text style={styles.guestFeatureText}>No cross-device access</Text>
+                  </View>
+                </View>
+
+                <TouchableOpacity
+                  style={styles.upgradeButton}
+                  onPress={handleExitGuestMode}
+                >
+                  <Ionicons name="cloud-upload-outline" size={20} color="#FFFFFF" />
+                  <Text style={styles.upgradeButtonText}>Create Account to Sync</Text>
+                </TouchableOpacity>
               </View>
             </View>
-
-            <View style={styles.divider} />
-
-            <View style={styles.settingRow}>
-              <View style={styles.iconContainer}>
-                <Ionicons name="sync" size={20} color={colors.accent} />
+          ) : (
+            /* Authenticated User Card */
+            <View style={styles.card}>
+              <View style={styles.settingRow}>
+                <View style={styles.iconContainer}>
+                  <Ionicons name="person" size={20} color={colors.accent} />
+                </View>
+                <View style={styles.settingContent}>
+                  <Text style={styles.settingLabel}>Email</Text>
+                  <Text style={styles.settingValue}>{authUser?.email}</Text>
+                </View>
               </View>
-              <View style={styles.settingContent}>
-                <Text style={styles.settingLabel}>Last Sync</Text>
-                <Text style={styles.settingValue}>
-                  {userProfile?.last_sync_at
-                    ? formatLastSync(userProfile.last_sync_at)
-                    : 'Never'}
-                </Text>
+
+              <View style={styles.divider} />
+
+              <View style={styles.settingRow}>
+                <View style={styles.iconContainer}>
+                  <Ionicons name="sync" size={20} color={colors.accent} />
+                </View>
+                <View style={styles.settingContent}>
+                  <Text style={styles.settingLabel}>Last Sync</Text>
+                  <Text style={styles.settingValue}>
+                    {userProfile?.last_sync_at
+                      ? formatLastSync(userProfile.last_sync_at)
+                      : 'Never'}
+                  </Text>
+                </View>
               </View>
             </View>
-          </View>
+          )}
         </View>
 
         {/* General Section */}
@@ -180,10 +261,12 @@ export default function SettingsScreen() {
           </View>
         </View>
 
-        {/* Sign Out Button */}
-        <TouchableOpacity style={styles.signOutButton} onPress={handleSignOut}>
-          <Text style={styles.signOutText}>Sign Out</Text>
-        </TouchableOpacity>
+        {/* Sign Out / Exit Guest Button */}
+        {!isGuest && (
+          <TouchableOpacity style={styles.signOutButton} onPress={handleSignOut}>
+            <Text style={styles.signOutText}>Sign Out</Text>
+          </TouchableOpacity>
+        )}
 
         <View style={{ height: 120 }} />
       </ScrollView>
@@ -303,5 +386,62 @@ const styles = StyleSheet.create({
     fontSize: fontSize.md,
     fontWeight: fontWeight.semibold,
     color: colors.overdue,
+  },
+  guestModeCard: {
+    padding: spacing.md,
+  },
+  guestHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  guestIconContainer: {
+    width: 56,
+    height: 56,
+    borderRadius: borderRadius.lg,
+    backgroundColor: colors.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: spacing.md,
+  },
+  guestInfo: {
+    flex: 1,
+  },
+  guestModeTitle: {
+    fontSize: fontSize.lg,
+    fontWeight: fontWeight.bold,
+    color: colors.textPrimary,
+    marginBottom: 2,
+  },
+  guestModeSubtitle: {
+    fontSize: fontSize.sm,
+    color: colors.textSecondary,
+  },
+  guestFeaturesList: {
+    marginBottom: spacing.md,
+  },
+  guestFeature: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing.sm,
+  },
+  guestFeatureText: {
+    fontSize: fontSize.sm,
+    color: colors.textSecondary,
+    marginLeft: spacing.sm,
+  },
+  upgradeButton: {
+    backgroundColor: colors.accent,
+    borderRadius: borderRadius.md,
+    padding: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    ...shadows.card,
+  },
+  upgradeButtonText: {
+    color: '#FFFFFF',
+    fontSize: fontSize.md,
+    fontWeight: fontWeight.semibold,
   },
 });

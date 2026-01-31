@@ -19,6 +19,13 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import * as Haptics from 'expo-haptics';
 import { scheduleReminderNotification, cancelNotification } from '@/lib/notifications';
+import {
+  isGuestMode,
+  addGuestReminder,
+  updateGuestReminder,
+  deleteGuestReminder,
+  getGuestReminder,
+} from '@/lib/guestMode';
 
 type RecurrenceType = 'none' | 'daily' | 'weekdays' | 'weekly';
 
@@ -37,28 +44,45 @@ export default function CreateReminderScreen() {
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loadingReminder, setLoadingReminder] = useState(false);
+  const [isGuest, setIsGuest] = useState(false);
 
   const loadReminder = useCallback(async () => {
-    if (!editingId || !user) return;
+    if (!editingId) return;
+
+    const guestMode = await isGuestMode();
 
     setLoadingReminder(true);
     try {
-      const { data, error } = await supabase
-        .from('reminders')
-        .select('*')
-        .eq('id', editingId)
-        .eq('user_id', user.id)
-        .single();
+      if (guestMode) {
+        // Load guest reminder
+        const guestReminder = await getGuestReminder(editingId);
+        if (guestReminder) {
+          setTitle(guestReminder.title);
+          setNotes(guestReminder.notes || '');
+          const scheduledDate = new Date(guestReminder.scheduled_at);
+          setDate(scheduledDate);
+          setTime(scheduledDate);
+          setRecurrence(guestReminder.recurrence as RecurrenceType);
+        }
+      } else if (user) {
+        // Load authenticated reminder
+        const { data, error } = await supabase
+          .from('reminders')
+          .select('*')
+          .eq('id', editingId)
+          .eq('user_id', user.id)
+          .single();
 
-      if (error) throw error;
+        if (error) throw error;
 
-      if (data) {
-        setTitle(data.title);
-        setNotes(data.notes || '');
-        const scheduledDate = new Date(data.scheduled_at);
-        setDate(scheduledDate);
-        setTime(scheduledDate);
-        setRecurrence(data.recurrence);
+        if (data) {
+          setTitle(data.title);
+          setNotes(data.notes || '');
+          const scheduledDate = new Date(data.scheduled_at);
+          setDate(scheduledDate);
+          setTime(scheduledDate);
+          setRecurrence(data.recurrence);
+        }
       }
     } catch (error) {
       console.error('Error loading reminder:', error);
@@ -69,6 +93,11 @@ export default function CreateReminderScreen() {
   }, [editingId, user]);
 
   useEffect(() => {
+    (async () => {
+      const guestMode = await isGuestMode();
+      setIsGuest(guestMode);
+    })();
+
     if (editingId) {
       loadReminder();
     }
@@ -80,7 +109,7 @@ export default function CreateReminderScreen() {
       return;
     }
 
-    if (!user) {
+    if (!isGuest && !user) {
       Alert.alert('Error', 'You must be logged in');
       return;
     }
@@ -96,81 +125,127 @@ export default function CreateReminderScreen() {
         return;
       }
 
-      if (editingId) {
-        // Update existing reminder
-        const { data: existingReminder } = await supabase
-          .from('reminders')
-          .select('notification_id')
-          .eq('id', editingId)
-          .single();
+      if (isGuest) {
+        // Handle guest mode
+        if (editingId) {
+          // Update existing guest reminder
+          const existingReminder = await getGuestReminder(editingId);
+          if (existingReminder?.notification_id) {
+            await cancelNotification(existingReminder.notification_id);
+          }
 
-        if (existingReminder?.notification_id) {
-          await cancelNotification(existingReminder.notification_id);
-        }
-
-        const { error: updateError } = await supabase
-          .from('reminders')
-          .update({
+          await updateGuestReminder(editingId, {
             title: title.trim(),
             notes: notes.trim() || null,
             scheduled_at: scheduledAt.toISOString(),
             recurrence,
-          })
-          .eq('id', editingId);
-
-        if (updateError) throw updateError;
-
-        // Schedule new notification
-        const { data: updatedReminder } = await supabase
-          .from('reminders')
-          .select('*')
-          .eq('id', editingId)
-          .single();
-
-        if (updatedReminder) {
-          const notificationId = await scheduleReminderNotification({
-            reminder: updatedReminder,
           });
 
-          await supabase
-            .from('reminders')
-            .update({ notification_id: notificationId })
-            .eq('id', editingId);
-        }
-
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        router.back();
-      } else {
-        // Create new reminder
-        const { data: newReminder, error: insertError } = await supabase
-          .from('reminders')
-          .insert({
-            user_id: user.id,
+          const updatedReminder = await getGuestReminder(editingId);
+          if (updatedReminder) {
+            const notificationId = await scheduleReminderNotification({
+              reminder: updatedReminder as any,
+            });
+            await updateGuestReminder(editingId, { notification_id: notificationId });
+          }
+        } else {
+          // Create new guest reminder
+          const newReminder = await addGuestReminder({
             title: title.trim(),
             notes: notes.trim() || null,
             scheduled_at: scheduledAt.toISOString(),
             recurrence,
             status: 'pending',
-          })
-          .select()
-          .single();
-
-        if (insertError) throw insertError;
-
-        // Schedule notification
-        if (newReminder) {
-          const notificationId = await scheduleReminderNotification({
-            reminder: newReminder,
+            completed_at: null,
+            notification_id: null,
           });
 
-          await supabase
-            .from('reminders')
-            .update({ notification_id: notificationId })
-            .eq('id', newReminder.id);
+          const notificationId = await scheduleReminderNotification({
+            reminder: newReminder as any,
+          });
+          await updateGuestReminder(newReminder.id, { notification_id: notificationId });
         }
 
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         router.back();
+      } else if (user) {
+        // Handle authenticated mode
+        if (editingId) {
+          // Update existing reminder
+          const { data: existingReminder } = await supabase
+            .from('reminders')
+            .select('notification_id')
+            .eq('id', editingId)
+            .single();
+
+          if (existingReminder?.notification_id) {
+            await cancelNotification(existingReminder.notification_id);
+          }
+
+          const { error: updateError } = await supabase
+            .from('reminders')
+            .update({
+              title: title.trim(),
+              notes: notes.trim() || null,
+              scheduled_at: scheduledAt.toISOString(),
+              recurrence,
+            })
+            .eq('id', editingId);
+
+          if (updateError) throw updateError;
+
+          // Schedule new notification
+          const { data: updatedReminder } = await supabase
+            .from('reminders')
+            .select('*')
+            .eq('id', editingId)
+            .single();
+
+          if (updatedReminder) {
+            const notificationId = await scheduleReminderNotification({
+              reminder: updatedReminder,
+            });
+
+            await supabase
+              .from('reminders')
+              .update({ notification_id: notificationId })
+              .eq('id', editingId);
+          }
+
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          router.back();
+        } else {
+          // Create new reminder
+          const { data: newReminder, error: insertError } = await supabase
+            .from('reminders')
+            .insert({
+              user_id: user.id,
+              title: title.trim(),
+              notes: notes.trim() || null,
+              scheduled_at: scheduledAt.toISOString(),
+              recurrence,
+              status: 'pending',
+            })
+            .select()
+            .single();
+
+          if (insertError) throw insertError;
+
+          // Schedule notification
+          if (newReminder) {
+            const notificationId = await scheduleReminderNotification({
+              reminder: newReminder,
+            });
+
+            await supabase
+              .from('reminders')
+              .update({ notification_id: notificationId })
+              .eq('id', newReminder.id);
+          }
+
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          router.back();
+        }
       }
     } catch (error) {
       console.error('Error saving reminder:', error);
@@ -194,22 +269,32 @@ export default function CreateReminderScreen() {
           onPress: async () => {
             setLoading(true);
             try {
-              const { data: reminder } = await supabase
-                .from('reminders')
-                .select('notification_id')
-                .eq('id', editingId)
-                .single();
+              if (isGuest) {
+                // Delete guest reminder
+                const reminder = await getGuestReminder(editingId);
+                if (reminder?.notification_id) {
+                  await cancelNotification(reminder.notification_id);
+                }
+                await deleteGuestReminder(editingId);
+              } else {
+                // Delete authenticated reminder
+                const { data: reminder } = await supabase
+                  .from('reminders')
+                  .select('notification_id')
+                  .eq('id', editingId)
+                  .single();
 
-              if (reminder?.notification_id) {
-                await cancelNotification(reminder.notification_id);
+                if (reminder?.notification_id) {
+                  await cancelNotification(reminder.notification_id);
+                }
+
+                const { error } = await supabase
+                  .from('reminders')
+                  .delete()
+                  .eq('id', editingId);
+
+                if (error) throw error;
               }
-
-              const { error } = await supabase
-                .from('reminders')
-                .delete()
-                .eq('id', editingId);
-
-              if (error) throw error;
 
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
               router.back();

@@ -10,15 +10,19 @@ import {
   Alert,
   ActivityIndicator,
 } from 'react-native';
-import { Link } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import { useAuth } from '@fastshot/auth';
 import { colors, spacing, borderRadius, fontSize, fontWeight, shadows } from '@/lib/theme';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { enableGuestMode } from '@/lib/guestMode';
+import * as Haptics from 'expo-haptics';
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const { signInWithEmail, isLoading, error } = useAuth();
+  const router = useRouter();
+  const [guestLoading, setGuestLoading] = useState(false);
 
   const handleLogin = async () => {
     if (!email.trim() || !password) {
@@ -29,6 +33,20 @@ export default function LoginScreen() {
       await signInWithEmail(email.trim(), password);
     } catch (err) {
       console.error('Login error:', err);
+    }
+  };
+
+  const handleGuestMode = async () => {
+    try {
+      setGuestLoading(true);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      await enableGuestMode();
+      router.replace('/(tabs)');
+    } catch (error) {
+      console.error('Error enabling guest mode:', error);
+      Alert.alert('Error', 'Failed to enter guest mode');
+    } finally {
+      setGuestLoading(false);
     }
   };
 
@@ -102,6 +120,31 @@ export default function LoginScreen() {
                 </TouchableOpacity>
               </Link>
             </View>
+          </View>
+
+          {/* Guest Mode Section */}
+          <View style={styles.guestSection}>
+            <View style={styles.dividerContainer}>
+              <View style={styles.divider} />
+              <Text style={styles.dividerText}>OR</Text>
+              <View style={styles.divider} />
+            </View>
+
+            <TouchableOpacity
+              style={[styles.guestButton, guestLoading && styles.buttonDisabled]}
+              onPress={handleGuestMode}
+              disabled={isLoading || guestLoading}
+            >
+              {guestLoading ? (
+                <ActivityIndicator color={colors.accent} />
+              ) : (
+                <Text style={styles.guestButtonText}>Explore Reminder as a Guest</Text>
+              )}
+            </TouchableOpacity>
+
+            <Text style={styles.guestDescription}>
+              Try the app without signing up. Your data stays on this device.
+            </Text>
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -199,5 +242,45 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     color: colors.accent,
     fontWeight: fontWeight.semibold,
+  },
+  guestSection: {
+    marginTop: spacing.xl,
+  },
+  dividerContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing.lg,
+  },
+  divider: {
+    flex: 1,
+    height: 1,
+    backgroundColor: colors.border,
+  },
+  dividerText: {
+    fontSize: fontSize.xs,
+    color: colors.textTertiary,
+    marginHorizontal: spacing.md,
+    fontWeight: fontWeight.medium,
+  },
+  guestButton: {
+    backgroundColor: colors.card,
+    borderRadius: borderRadius.md,
+    padding: spacing.md,
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: colors.accent,
+    ...shadows.card,
+  },
+  guestButtonText: {
+    color: colors.accent,
+    fontSize: fontSize.md,
+    fontWeight: fontWeight.semibold,
+  },
+  guestDescription: {
+    fontSize: fontSize.xs,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    marginTop: spacing.sm,
+    lineHeight: 18,
   },
 });

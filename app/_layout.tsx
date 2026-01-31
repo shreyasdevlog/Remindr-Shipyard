@@ -1,11 +1,12 @@
-import { Stack } from 'expo-router';
-import { AuthProvider } from '@fastshot/auth';
+import { Stack, useRouter, useSegments } from 'expo-router';
+import { AuthProvider, useAuth } from '@fastshot/auth';
 import { supabase } from '@/lib/supabase';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
 import { setupNotificationCategories, handleNotificationAction } from '@/lib/notifications';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { isGuestMode } from '@/lib/guestMode';
 
 // Configure notification behavior
 Notifications.setNotificationHandler({
@@ -17,6 +18,42 @@ Notifications.setNotificationHandler({
     shouldShowList: true,
   }),
 });
+
+function NavigationHandler() {
+  const { user } = useAuth();
+  const segments = useSegments();
+  const router = useRouter();
+  const [isGuest, setIsGuest] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    (async () => {
+      const guestMode = await isGuestMode();
+      setIsGuest(guestMode);
+    })();
+  }, []);
+
+  useEffect(() => {
+    if (isGuest === null) return;
+
+    const inAuthGroup = segments[0] === '(auth)';
+    const inTabsGroup = segments[0] === '(tabs)';
+
+    // If user is authenticated, redirect to tabs
+    if (user && inAuthGroup) {
+      router.replace('/(tabs)');
+    }
+    // If in guest mode, redirect to tabs
+    else if (isGuest && inAuthGroup) {
+      router.replace('/(tabs)');
+    }
+    // If not authenticated and not in guest mode, redirect to login
+    else if (!user && !isGuest && inTabsGroup) {
+      router.replace('/(auth)/login');
+    }
+  }, [user, isGuest, segments, router]);
+
+  return null;
+}
 
 export default function RootLayout() {
   const notificationListener = useRef<Notifications.Subscription | undefined>(undefined);
@@ -80,6 +117,7 @@ export default function RootLayout() {
           afterLogin: '/(tabs)',
         }}
       >
+        <NavigationHandler />
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(auth)" options={{ headerShown: false }} />
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
