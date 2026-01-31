@@ -9,7 +9,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useAuth } from '@fastshot/auth';
+import { useAuth } from '@/lib/auth';
 import { supabase, User } from '@/lib/supabase';
 import { colors, spacing, borderRadius, fontSize, fontWeight, shadows } from '@/lib/theme';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,7 +18,7 @@ import { useRouter } from 'expo-router';
 import { isGuestMode, disableGuestMode } from '@/lib/guestMode';
 
 export default function SettingsScreen() {
-  const { user: authUser, signOut } = useAuth();
+  const { user: authUser, isGuest: authIsGuest } = useAuth();
   const [userProfile, setUserProfile] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [isGuest, setIsGuest] = useState(false);
@@ -26,9 +26,9 @@ export default function SettingsScreen() {
 
   const loadUserProfile = useCallback(async () => {
     const guestMode = await isGuestMode();
-    setIsGuest(guestMode);
+    setIsGuest(guestMode || authIsGuest);
 
-    if (guestMode) {
+    if (guestMode || authIsGuest) {
       setLoading(false);
       return;
     }
@@ -53,7 +53,7 @@ export default function SettingsScreen() {
     } finally {
       setLoading(false);
     }
-  }, [authUser]);
+  }, [authUser, authIsGuest]);
 
   useEffect(() => {
     loadUserProfile();
@@ -71,7 +71,8 @@ export default function SettingsScreen() {
           onPress: async () => {
             try {
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              await signOut();
+              // Sign out would go here when using real auth
+              router.replace('/(auth)/login');
             } catch (error) {
               console.error('Error signing out:', error);
               Alert.alert('Error', 'Failed to sign out');

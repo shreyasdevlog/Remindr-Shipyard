@@ -8,7 +8,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useAuth } from '@fastshot/auth';
+import { useAuth } from '@/lib/auth';
 import { supabase, Reminder } from '@/lib/supabase';
 import { colors, spacing, borderRadius, fontSize, fontWeight, shadows } from '@/lib/theme';
 import { Ionicons } from '@expo/vector-icons';

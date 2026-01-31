@@ -1,12 +1,10 @@
 import { Stack, useRouter, useSegments } from 'expo-router';
-import { AuthProvider, useAuth } from '@fastshot/auth';
-import { supabase } from '@/lib/supabase';
-import { useEffect, useRef, useState } from 'react';
+import { SimpleAuthProvider, useAuth } from '@/lib/auth';
+import { useEffect, useRef } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
 import { setupNotificationCategories, handleNotificationAction } from '@/lib/notifications';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { isGuestMode } from '@/lib/guestMode';
 
 // Configure notification behavior
 Notifications.setNotificationHandler({
@@ -20,20 +18,12 @@ Notifications.setNotificationHandler({
 });
 
 function NavigationHandler() {
-  const { user } = useAuth();
+  const { user, isLoading, isGuest } = useAuth();
   const segments = useSegments();
   const router = useRouter();
-  const [isGuest, setIsGuest] = useState<boolean | null>(null);
 
   useEffect(() => {
-    (async () => {
-      const guestMode = await isGuestMode();
-      setIsGuest(guestMode);
-    })();
-  }, []);
-
-  useEffect(() => {
-    if (isGuest === null) return;
+    if (isLoading) return;
 
     const inAuthGroup = segments[0] === '(auth)';
     const inTabsGroup = segments[0] === '(tabs)';
@@ -50,7 +40,7 @@ function NavigationHandler() {
     else if (!user && !isGuest && inTabsGroup) {
       router.replace('/(auth)/login');
     }
-  }, [user, isGuest, segments, router]);
+  }, [user, isGuest, isLoading, segments, router]);
 
   return null;
 }
@@ -110,20 +100,14 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <StatusBar style="dark" />
-      <AuthProvider
-        supabaseClient={supabase}
-        routes={{
-          login: '/(auth)/login',
-          afterLogin: '/(tabs)',
-        }}
-      >
+      <SimpleAuthProvider>
         <NavigationHandler />
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(auth)" options={{ headerShown: false }} />
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
         </Stack>
-      </AuthProvider>
+      </SimpleAuthProvider>
     </GestureHandlerRootView>
   );
 }

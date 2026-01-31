@@ -11,7 +11,6 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Link, useRouter } from 'expo-router';
-import { useAuth } from '@fastshot/auth';
 import { colors, spacing, borderRadius, fontSize, fontWeight, shadows } from '@/lib/theme';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { enableGuestMode } from '@/lib/guestMode';
@@ -20,7 +19,8 @@ import * as Haptics from 'expo-haptics';
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const { signInWithEmail, isLoading, error } = useAuth();
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<Error | null>(null);
   const router = useRouter();
   const [guestLoading, setGuestLoading] = useState(false);
 
@@ -29,10 +29,17 @@ export default function LoginScreen() {
       Alert.alert('Error', 'Please enter email and password');
       return;
     }
+    setIsLoading(true);
+    setError(null);
     try {
-      await signInWithEmail(email.trim(), password);
+      // Authentication requires expo dev client
+      Alert.alert('Info', 'Authentication requires Expo Dev Client or standalone build. Guest mode is available for testing.');
     } catch (err) {
       console.error('Login error:', err);
+      setError(err as Error);
+      Alert.alert('Error', 'Authentication requires Expo Dev Client. Please use Guest Mode to explore the app.');
+    } finally {
+      setIsLoading(false);
     }
   };
 

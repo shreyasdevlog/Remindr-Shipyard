@@ -10,8 +10,7 @@ import {
   Alert,
   ActivityIndicator,
 } from 'react-native';
-import { Link, useRouter } from 'expo-router';
-import { useAuth } from '@fastshot/auth';
+import { Link } from 'expo-router';
 import { colors, spacing, borderRadius, fontSize, fontWeight, shadows } from '@/lib/theme';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -19,8 +18,8 @@ export default function SignUpScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const { signUpWithEmail, isLoading, pendingEmailVerification } = useAuth();
-  const router = useRouter();
+  const [isLoading, setIsLoading] = useState(false);
+  const pendingEmailVerification = false;
 
   const handleSignUp = async () => {
     if (!email.trim() || !password || !confirmPassword) {
@@ -38,22 +37,13 @@ export default function SignUpScreen() {
       return;
     }
 
+    setIsLoading(true);
     try {
-      const result = await signUpWithEmail(email.trim(), password);
-      if (result.emailConfirmationRequired) {
-        Alert.alert(
-          'Check Your Email',
-          `We've sent a verification link to ${result.email}. Please verify your email to continue.`,
-          [
-            {
-              text: 'OK',
-              onPress: () => router.replace('/(auth)/login'),
-            },
-          ]
-        );
-      }
+      Alert.alert('Info', 'Sign up requires Expo Dev Client or standalone build. Please use Guest Mode from the login screen to explore the app.');
     } catch (err) {
       console.error('Signup error:', err);
+    } finally {
+      setIsLoading(false);
     }
   };
 
