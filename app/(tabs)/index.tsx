@@ -1,0 +1,518 @@
+import { useEffect, useState, useCallback } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  Alert,
+  RefreshControl,
+  ActivityIndicator,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAuth } from '@fastshot/auth';
+import { supabase, Reminder } from '@/lib/supabase';
+import { colors, spacing, borderRadius, fontSize, fontWeight, shadows } from '@/lib/theme';
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import * as Haptics from 'expo-haptics';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withTiming,
+  runOnJS,
+} from 'react-native-reanimated';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { SnoozeSheet } from '@/components/SnoozeSheet';
+import { snoozeReminder, getSnoozeOptions } from '@/lib/notifications';
+
+interface ReminderGroup {
+  title: string;
+  reminders: Reminder[];
+  highlight?: boolean;
+}
+
+export default function HomeScreen() {
+  const { user } = useAuth();
+  const router = useRouter();
+  const [reminders, setReminders] = useState<Reminder[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [snoozeSheetVisible, setSnoozeSheetVisible] = useState(false);
+  const [selectedReminder, setSelectedReminder] = useState<Reminder | null>(null);
+
+  const loadReminders = useCallback(async () => {
+    if (!user) return;
+
+    try {
+      const { data, error } = await supabase
+        .from('reminders')
+        .select('*')
+        .eq('user_id', user.id)
+        .in('status', ['pending', 'snoozed'])
+        .order('scheduled_at', { ascending: true });
+
+      if (error) throw error;
+
+      setReminders(data || []);
+    } catch (error) {
+      console.error('Error loading reminders:', error);
+      Alert.alert('Error', 'Failed to load reminders');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    loadReminders();
+
+    // Update last_sync_at
+    if (user) {
+      supabase
+        .from('users')
+        .update({ last_sync_at: new Date().toISOString() })
+        .eq('id', user.id)
+        .then();
+    }
+
+    // Set up real-time subscription
+    const channel = supabase
+      .channel('reminders-changes')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'reminders',
+          filter: `user_id=eq.${user?.id}`,
+        },
+        () => {
+          loadReminders();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user, loadReminders]);
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    loadReminders();
+  }, [loadReminders]);
+
+  const markAsDone = async (reminder: Reminder) => {
+    try {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
+      const { error } = await supabase
+        .from('reminders')
+        .update({
+          status: 'completed',
+          completed_at: new Date().toISOString(),
+        })
+        .eq('id', reminder.id);
+
+      if (error) throw error;
+
+      setReminders((prev) => prev.filter((r) => r.id !== reminder.id));
+    } catch (error) {
+      console.error('Error marking as done:', error);
+      Alert.alert('Error', 'Failed to mark reminder as done');
+    }
+  };
+
+  const handleSnooze = (reminder: Reminder) => {
+    setSelectedReminder(reminder);
+    setSnoozeSheetVisible(true);
+  };
+
+  const handleSnoozeSelect = async (snoozeUntil: Date) => {
+    if (!selectedReminder) return;
+
+    try {
+      await snoozeReminder(selectedReminder.id, snoozeUntil);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setReminders((prev) => prev.filter((r) => r.id !== selectedReminder.id));
+    } catch (error) {
+      console.error('Error snoozing reminder:', error);
+      Alert.alert('Error', 'Failed to snooze reminder');
+    } finally {
+      setSelectedReminder(null);
+    }
+  };
+
+  const groupReminders = (): ReminderGroup[] => {
+    const now = new Date();
+    const todayEnd = new Date(now);
+    todayEnd.setHours(23, 59, 59, 999);
+
+    const nowAndOverdue: Reminder[] = [];
+    const laterToday: Reminder[] = [];
+    const upcoming: Reminder[] = [];
+
+    reminders.forEach((reminder) => {
+      const scheduledDate = new Date(reminder.scheduled_at);
+
+      if (scheduledDate <= now) {
+        nowAndOverdue.push(reminder);
+      } else if (scheduledDate <= todayEnd) {
+        laterToday.push(reminder);
+      } else {
+        upcoming.push(reminder);
+      }
+    });
+
+    return [
+      { title: 'Now & Overdue', reminders: nowAndOverdue, highlight: true },
+      { title: 'Later Today', reminders: laterToday },
+      { title: 'Upcoming', reminders: upcoming },
+    ].filter((group) => group.reminders.length > 0);
+  };
+
+  const groups = groupReminders();
+
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={colors.accent} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <View style={styles.header}>
+        <View>
+          <Text style={styles.logo}>REMINDR</Text>
+          <Text style={styles.tagline}>Your life, synced.</Text>
+        </View>
+      </View>
+
+      <ScrollView
+        style={styles.content}
+        contentContainerStyle={styles.contentContainer}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />
+        }
+      >
+        {groups.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Ionicons name="checkmark-circle-outline" size={64} color={colors.textTertiary} />
+            <Text style={styles.emptyTitle}>All caught up!</Text>
+            <Text style={styles.emptyText}>
+              You have no pending reminders. Tap the + button to create one.
+            </Text>
+          </View>
+        ) : (
+          groups.map((group, index) => (
+            <View key={index} style={styles.group}>
+              <Text style={[styles.groupTitle, group.highlight && styles.groupTitleHighlight]}>
+                {group.title}
+              </Text>
+              {group.reminders.map((reminder) => (
+                <ReminderCard
+                  key={reminder.id}
+                  reminder={reminder}
+                  onMarkDone={markAsDone}
+                  onEdit={() => router.push(`/(tabs)/create?id=${reminder.id}` as any)}
+                  onSnooze={handleSnooze}
+                />
+              ))}
+            </View>
+          ))
+        )}
+
+        <View style={{ height: 120 }} />
+      </ScrollView>
+
+      <SnoozeSheet
+        visible={snoozeSheetVisible}
+        onClose={() => setSnoozeSheetVisible(false)}
+        onSelect={handleSnoozeSelect}
+        options={getSnoozeOptions().map((opt) => ({
+          ...opt,
+          icon: 'time-outline',
+        }))}
+      />
+    </SafeAreaView>
+  );
+}
+
+function ReminderCard({
+  reminder,
+  onMarkDone,
+  onEdit,
+  onSnooze,
+}: {
+  reminder: Reminder;
+  onMarkDone: (reminder: Reminder) => void;
+  onEdit: () => void;
+  onSnooze: (reminder: Reminder) => void;
+}) {
+  const translateX = useSharedValue(0);
+  const [actionsVisible, setActionsVisible] = useState(false);
+
+  const scheduledDate = new Date(reminder.scheduled_at);
+  const now = new Date();
+  const isOverdue = scheduledDate < now;
+
+  const formatTime = (date: Date) => {
+    return date.toLocaleTimeString('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    });
+  };
+
+  const formatRecurrence = (recurrence: string) => {
+    switch (recurrence) {
+      case 'daily':
+        return '🔁 Daily';
+      case 'weekdays':
+        return '🔁 Weekdays';
+      case 'weekly':
+        return '🔁 Weekly';
+      default:
+        return null;
+    }
+  };
+
+  const panGesture = Gesture.Pan()
+    .onUpdate((event) => {
+      if (event.translationX > 0) {
+        translateX.value = Math.min(event.translationX, 80);
+      } else {
+        translateX.value = Math.max(event.translationX, -80);
+      }
+    })
+    .onEnd((event) => {
+      if (event.translationX > 40) {
+        // Swipe right - Mark as done
+        translateX.value = withTiming(100, { duration: 200 }, () => {
+          runOnJS(onMarkDone)(reminder);
+        });
+      } else if (event.translationX < -40) {
+        // Swipe left - Edit
+        translateX.value = withTiming(-80, { duration: 200 });
+        runOnJS(setActionsVisible)(true);
+      } else {
+        translateX.value = withTiming(0);
+        runOnJS(setActionsVisible)(false);
+      }
+    });
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: translateX.value }],
+  }));
+
+  return (
+    <View style={styles.cardWrapper}>
+      {actionsVisible && (
+        <View style={styles.actions}>
+          <TouchableOpacity
+            style={[styles.actionButton, { marginRight: spacing.sm }]}
+            onPress={() => {
+              translateX.value = withTiming(0);
+              setActionsVisible(false);
+              onSnooze(reminder);
+            }}
+          >
+            <Ionicons name="time" size={20} color="#FFFFFF" />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.actionButton}
+            onPress={() => {
+              translateX.value = withTiming(0);
+              setActionsVisible(false);
+              onEdit();
+            }}
+          >
+            <Ionicons name="pencil" size={20} color="#FFFFFF" />
+          </TouchableOpacity>
+        </View>
+      )}
+
+      <GestureDetector gesture={panGesture}>
+        <Animated.View style={[styles.card, isOverdue && styles.cardOverdue, animatedStyle]}>
+          <View style={styles.cardContent}>
+            <View style={styles.cardHeader}>
+              <Text style={styles.cardTitle} numberOfLines={2}>
+                {reminder.title}
+              </Text>
+              {formatRecurrence(reminder.recurrence) && (
+                <Text style={styles.recurrenceLabel}>{formatRecurrence(reminder.recurrence)}</Text>
+              )}
+            </View>
+            <View style={styles.cardFooter}>
+              <Text style={[styles.cardTime, isOverdue && styles.cardTimeOverdue]}>
+                {isOverdue ? 'Overdue · ' : ''}
+                {formatTime(scheduledDate)}
+              </Text>
+            </View>
+          </View>
+
+          <TouchableOpacity
+            style={styles.checkButton}
+            onPress={() => onMarkDone(reminder)}
+          >
+            <View style={styles.checkCircle}>
+              <Ionicons name="checkmark" size={20} color={colors.accent} />
+            </View>
+          </TouchableOpacity>
+        </Animated.View>
+      </GestureDetector>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  header: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  logo: {
+    fontSize: fontSize.xxl,
+    fontWeight: fontWeight.bold,
+    color: colors.textPrimary,
+    letterSpacing: -0.5,
+  },
+  tagline: {
+    fontSize: fontSize.sm,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  content: {
+    flex: 1,
+  },
+  contentContainer: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+  },
+  group: {
+    marginBottom: spacing.xl,
+  },
+  groupTitle: {
+    fontSize: fontSize.sm,
+    fontWeight: fontWeight.semibold,
+    color: colors.textSecondary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: spacing.sm,
+  },
+  groupTitleHighlight: {
+    color: colors.overdue,
+  },
+  cardWrapper: {
+    marginBottom: spacing.sm,
+    position: 'relative',
+  },
+  card: {
+    backgroundColor: colors.card,
+    borderRadius: borderRadius.lg,
+    padding: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    ...shadows.card,
+  },
+  cardOverdue: {
+    borderLeftWidth: 4,
+    borderLeftColor: colors.overdue,
+  },
+  cardContent: {
+    flex: 1,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginBottom: spacing.xs,
+  },
+  cardTitle: {
+    fontSize: fontSize.md,
+    fontWeight: fontWeight.medium,
+    color: colors.textPrimary,
+    flex: 1,
+  },
+  recurrenceLabel: {
+    fontSize: fontSize.xs,
+    color: colors.textSecondary,
+  },
+  cardFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  cardTime: {
+    fontSize: fontSize.sm,
+    color: colors.textSecondary,
+  },
+  cardTimeOverdue: {
+    color: colors.overdue,
+    fontWeight: fontWeight.medium,
+  },
+  checkButton: {
+    padding: spacing.xs,
+  },
+  checkCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: borderRadius.full,
+    borderWidth: 2,
+    borderColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actions: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    bottom: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingRight: spacing.md,
+  },
+  actionButton: {
+    width: 48,
+    height: 48,
+    borderRadius: borderRadius.full,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: spacing.xxl * 2,
+  },
+  emptyTitle: {
+    fontSize: fontSize.xl,
+    fontWeight: fontWeight.semibold,
+    color: colors.textPrimary,
+    marginTop: spacing.md,
+    marginBottom: spacing.xs,
+  },
+  emptyText: {
+    fontSize: fontSize.md,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    paddingHorizontal: spacing.xl,
+    lineHeight: 22,
+  },
+});

@@ -1,0 +1,224 @@
+import { useEffect, useState, useCallback } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  RefreshControl,
+  ActivityIndicator,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAuth } from '@fastshot/auth';
+import { supabase, Reminder } from '@/lib/supabase';
+import { colors, spacing, borderRadius, fontSize, fontWeight, shadows } from '@/lib/theme';
+import { Ionicons } from '@expo/vector-icons';
+
+export default function HistoryScreen() {
+  const { user } = useAuth();
+  const [completedReminders, setCompletedReminders] = useState<Reminder[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadCompletedReminders = useCallback(async () => {
+    if (!user) return;
+
+    try {
+      const { data, error } = await supabase
+        .from('reminders')
+        .select('*')
+        .eq('user_id', user.id)
+        .eq('status', 'completed')
+        .order('completed_at', { ascending: false })
+        .limit(50);
+
+      if (error) throw error;
+
+      setCompletedReminders(data || []);
+    } catch (error) {
+      console.error('Error loading history:', error);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    loadCompletedReminders();
+  }, [loadCompletedReminders]);
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    loadCompletedReminders();
+  }, [loadCompletedReminders]);
+
+  const groupByDate = () => {
+    const groups: { [key: string]: Reminder[] } = {};
+
+    completedReminders.forEach((reminder) => {
+      const completedDate = new Date(reminder.completed_at!);
+      const dateKey = completedDate.toLocaleDateString('en-US', {
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric',
+      });
+
+      if (!groups[dateKey]) {
+        groups[dateKey] = [];
+      }
+      groups[dateKey].push(reminder);
+    });
+
+    return groups;
+  };
+
+  const groupedReminders = groupByDate();
+  const dateKeys = Object.keys(groupedReminders);
+
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={colors.accent} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <View style={styles.header}>
+        <Text style={styles.title}>History</Text>
+      </View>
+
+      <ScrollView
+        style={styles.content}
+        contentContainerStyle={styles.contentContainer}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />
+        }
+      >
+        {dateKeys.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Ionicons name="time-outline" size={64} color={colors.textTertiary} />
+            <Text style={styles.emptyTitle}>No completed tasks yet</Text>
+            <Text style={styles.emptyText}>
+              Your completed reminders will appear here as you finish them.
+            </Text>
+          </View>
+        ) : (
+          dateKeys.map((dateKey) => (
+            <View key={dateKey} style={styles.dateGroup}>
+              <Text style={styles.dateLabel}>{dateKey}</Text>
+              {groupedReminders[dateKey].map((reminder) => (
+                <View key={reminder.id} style={styles.historyCard}>
+                  <View style={styles.checkIcon}>
+                    <Ionicons name="checkmark-circle" size={24} color={colors.completed} />
+                  </View>
+                  <View style={styles.historyContent}>
+                    <Text style={styles.historyTitle} numberOfLines={2}>
+                      {reminder.title}
+                    </Text>
+                    <Text style={styles.historyTime}>
+                      Completed at{' '}
+                      {new Date(reminder.completed_at!).toLocaleTimeString('en-US', {
+                        hour: 'numeric',
+                        minute: '2-digit',
+                        hour12: true,
+                      })}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+          ))
+        )}
+
+        <View style={{ height: 120 }} />
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  header: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+  },
+  title: {
+    fontSize: fontSize.xxxl,
+    fontWeight: fontWeight.bold,
+    color: colors.textPrimary,
+  },
+  content: {
+    flex: 1,
+  },
+  contentContainer: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+  },
+  dateGroup: {
+    marginBottom: spacing.xl,
+  },
+  dateLabel: {
+    fontSize: fontSize.sm,
+    fontWeight: fontWeight.semibold,
+    color: colors.textSecondary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: spacing.sm,
+  },
+  historyCard: {
+    backgroundColor: colors.card,
+    borderRadius: borderRadius.lg,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    ...shadows.card,
+  },
+  checkIcon: {
+    marginRight: spacing.md,
+  },
+  historyContent: {
+    flex: 1,
+  },
+  historyTitle: {
+    fontSize: fontSize.md,
+    fontWeight: fontWeight.medium,
+    color: colors.textPrimary,
+    marginBottom: spacing.xs,
+  },
+  historyTime: {
+    fontSize: fontSize.sm,
+    color: colors.textSecondary,
+  },
+  emptyState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: spacing.xxl * 2,
+  },
+  emptyTitle: {
+    fontSize: fontSize.xl,
+    fontWeight: fontWeight.semibold,
+    color: colors.textPrimary,
+    marginTop: spacing.md,
+    marginBottom: spacing.xs,
+  },
+  emptyText: {
+    fontSize: fontSize.md,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    paddingHorizontal: spacing.xl,
+    lineHeight: 22,
+  },
+});
