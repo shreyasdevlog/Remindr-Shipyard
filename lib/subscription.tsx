@@ -80,8 +80,8 @@ export function SubscriptionProvider({ children }: SubscriptionProviderProps) {
   };
 
   const updateSubscriptionStatus = (customerInfo: CustomerInfo) => {
-    // Check for 'pro_active' entitlement
-    const proEntitlement = customerInfo.entitlements.active['pro_active'];
+    // Check for 'REMINDR-Shipyard Pro' entitlement
+    const proEntitlement = customerInfo.entitlements.active['REMINDR-Shipyard Pro'];
 
     if (proEntitlement) {
       setIsPro(true);
@@ -121,7 +121,7 @@ export function SubscriptionProvider({ children }: SubscriptionProviderProps) {
       // Success haptic
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
-      return customerInfo.entitlements.active['pro_active'] !== undefined;
+      return customerInfo.entitlements.active['REMINDR-Shipyard Pro'] !== undefined;
     } catch (error: any) {
       if (!error.userCancelled) {
         console.error('Purchase error:', error);
@@ -139,7 +139,7 @@ export function SubscriptionProvider({ children }: SubscriptionProviderProps) {
       // Update subscription status
       updateSubscriptionStatus(customerInfo);
 
-      const hasActivePro = customerInfo.entitlements.active['pro_active'] !== undefined;
+      const hasActivePro = customerInfo.entitlements.active['REMINDR-Shipyard Pro'] !== undefined;
 
       if (hasActivePro) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);

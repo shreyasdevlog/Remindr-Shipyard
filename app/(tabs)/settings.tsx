@@ -18,14 +18,18 @@ import { useRouter } from 'expo-router';
 import { isGuestMode, disableGuestMode } from '@/lib/guestMode';
 import { useSubscription } from '@/lib/subscription';
 import { ProPaywall } from '@/components/ProPaywall';
+import { getUserDevices, removeDevice, getCurrentDeviceToken, formatLastActive } from '@/lib/deviceManagement';
+import type { Device } from '@/lib/supabase';
 
 export default function SettingsScreen() {
-  const { user: authUser, isGuest: authIsGuest } = useAuth();
+  const { user: authUser, isGuest: authIsGuest, signOut } = useAuth();
   const { isPro, proExpiryDate, manageSubscription } = useSubscription();
   const [userProfile, setUserProfile] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [isGuest, setIsGuest] = useState(false);
   const [paywallVisible, setPaywallVisible] = useState(false);
+  const [devices, setDevices] = useState<Device[]>([]);
+  const [currentDeviceToken, setCurrentDeviceToken] = useState<string>('');
   const router = useRouter();
 
   const loadUserProfile = useCallback(async () => {
@@ -52,6 +56,13 @@ export default function SettingsScreen() {
       if (error) throw error;
 
       setUserProfile(data);
+
+      // Load devices for authenticated users
+      const userDevices = await getUserDevices(authUser.id);
+      setDevices(userDevices);
+
+      const token = await getCurrentDeviceToken();
+      setCurrentDeviceToken(token);
     } catch (error) {
       console.error('Error loading user profile:', error);
     } finally {
@@ -74,8 +85,8 @@ export default function SettingsScreen() {
           style: 'destructive',
           onPress: async () => {
             try {
+              await signOut();
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              // Sign out would go here when using real auth
               router.replace('/(auth)/login');
             } catch (error) {
               console.error('Error signing out:', error);
@@ -124,6 +135,35 @@ export default function SettingsScreen() {
 
     const diffDays = Math.floor(diffHours / 24);
     return `${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
+  };
+
+  const handleRemoveDevice = async (device: Device) => {
+    if (device.device_token === currentDeviceToken) {
+      Alert.alert('Error', 'You cannot remove the current device.');
+      return;
+    }
+
+    Alert.alert(
+      'Remove Device',
+      `Are you sure you want to remove "${device.device_name}"?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await removeDevice(device.id);
+              setDevices((prev) => prev.filter((d) => d.id !== device.id));
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            } catch (error) {
+              console.error('Error removing device:', error);
+              Alert.alert('Error', 'Failed to remove device');
+            }
+          },
+        },
+      ]
+    );
   };
 
   if (loading) {
@@ -320,6 +360,61 @@ export default function SettingsScreen() {
           )}
         </View>
 
+        {/* Devices Section - Only for authenticated users */}
+        {!isGuest && devices.length > 0 && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Devices</Text>
+
+            <View style={styles.card}>
+              {devices.map((device, index) => {
+                const isCurrentDevice = device.device_token === currentDeviceToken;
+
+                return (
+                  <View key={device.id}>
+                    <View style={styles.deviceRow}>
+                      <View style={styles.iconContainer}>
+                        <Ionicons
+                          name={
+                            device.device_type === 'ios'
+                              ? 'phone-portrait'
+                              : device.device_type === 'android'
+                              ? 'phone-portrait'
+                              : 'desktop'
+                          }
+                          size={20}
+                          color={isCurrentDevice ? colors.accent : colors.textSecondary}
+                        />
+                      </View>
+                      <View style={styles.deviceContent}>
+                        <View style={styles.deviceHeaderRow}>
+                          <Text style={styles.deviceName}>
+                            {device.device_name}
+                            {isCurrentDevice && (
+                              <Text style={styles.currentDeviceBadge}> (This device)</Text>
+                            )}
+                          </Text>
+                        </View>
+                        <Text style={styles.deviceTime}>
+                          {formatLastActive(device.last_active_at)}
+                        </Text>
+                      </View>
+                      {!isCurrentDevice && (
+                        <TouchableOpacity
+                          style={styles.removeDeviceButton}
+                          onPress={() => handleRemoveDevice(device)}
+                        >
+                          <Ionicons name="trash-outline" size={18} color={colors.overdue} />
+                        </TouchableOpacity>
+                      )}
+                    </View>
+                    {index < devices.length - 1 && <View style={styles.divider} />}
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        )}
+
         {/* General Section */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>General</Text>
@@ -358,9 +453,10 @@ export default function SettingsScreen() {
             <View style={styles.aboutContent}>
               <Text style={styles.aboutLogo}>REMINDR</Text>
               <Text style={styles.aboutTagline}>Your life, synced.</Text>
-              <View style={[styles.divider, { marginVertical: spacing.md }]} />
+              <View style={[styles.divider, { marginVertical: spacing.md, marginLeft: 0 }]} />
               <Text style={styles.aboutText}>
-                Shipyard: Creator Contest with Sam Beckman
+                Built for Shipyard: Creator Contest with Sam Beckman.{'\n'}
+                Your life, synced.
               </Text>
               <Text style={styles.aboutVersion}>Version 1.0.0</Text>
             </View>
@@ -652,5 +748,35 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     color: colors.textSecondary,
     marginLeft: spacing.sm,
+  },
+  deviceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: spacing.md,
+  },
+  deviceContent: {
+    flex: 1,
+  },
+  deviceHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 2,
+  },
+  deviceName: {
+    fontSize: fontSize.md,
+    fontWeight: fontWeight.medium,
+    color: colors.textPrimary,
+  },
+  currentDeviceBadge: {
+    fontSize: fontSize.xs,
+    fontWeight: fontWeight.medium,
+    color: colors.accent,
+  },
+  deviceTime: {
+    fontSize: fontSize.sm,
+    color: colors.textSecondary,
+  },
+  removeDeviceButton: {
+    padding: spacing.sm,
   },
 });

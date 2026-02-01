@@ -13,13 +13,18 @@ import {
 import { Link } from 'expo-router';
 import { colors, spacing, borderRadius, fontSize, fontWeight, shadows } from '@/lib/theme';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import * as Haptics from 'expo-haptics';
+import { useAuth } from '@/lib/auth';
+import { isGuestMode } from '@/lib/guestMode';
 
 export default function SignUpScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const pendingEmailVerification = false;
+  const [error, setError] = useState<string | null>(null);
+  const [pendingEmailVerification, setPendingEmailVerification] = useState(false);
+  const { signUp } = useAuth();
 
   const handleSignUp = async () => {
     if (!email.trim() || !password || !confirmPassword) {
@@ -38,10 +43,34 @@ export default function SignUpScreen() {
     }
 
     setIsLoading(true);
+    setError(null);
+
     try {
-      Alert.alert('Info', 'Sign up requires Expo Dev Client or standalone build. Please use Guest Mode from the login screen to explore the app.');
-    } catch (err) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+      // Check if user is coming from guest mode
+      const wasGuest = await isGuestMode();
+
+      await signUp(email, password);
+
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
+      // Check if email confirmation is required
+      // For now, we'll show a pending verification state
+      setPendingEmailVerification(true);
+
+      if (wasGuest) {
+        Alert.alert(
+          'Account Created!',
+          'Your guest reminders have been synced to your new account. Please check your email to verify your account.',
+          [{ text: 'OK' }]
+        );
+      }
+    } catch (err: any) {
       console.error('Signup error:', err);
+      setError(err.message || 'Failed to create account');
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert('Error', err.message || 'Failed to create account. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -91,7 +120,10 @@ export default function SignUpScreen() {
                 placeholder="Email"
                 placeholderTextColor={colors.textTertiary}
                 value={email}
-                onChangeText={setEmail}
+                onChangeText={(text) => {
+                  setEmail(text);
+                  setError(null);
+                }}
                 autoCapitalize="none"
                 keyboardType="email-address"
                 autoComplete="email"
@@ -105,7 +137,10 @@ export default function SignUpScreen() {
                 placeholder="Password (min. 6 characters)"
                 placeholderTextColor={colors.textTertiary}
                 value={password}
-                onChangeText={setPassword}
+                onChangeText={(text) => {
+                  setPassword(text);
+                  setError(null);
+                }}
                 secureTextEntry
                 autoComplete="password-new"
                 editable={!isLoading}
@@ -118,12 +153,21 @@ export default function SignUpScreen() {
                 placeholder="Confirm Password"
                 placeholderTextColor={colors.textTertiary}
                 value={confirmPassword}
-                onChangeText={setConfirmPassword}
+                onChangeText={(text) => {
+                  setConfirmPassword(text);
+                  setError(null);
+                }}
                 secureTextEntry
                 autoComplete="password-new"
                 editable={!isLoading}
               />
             </View>
+
+            {error && (
+              <View style={styles.errorContainer}>
+                <Text style={styles.errorText}>{error}</Text>
+              </View>
+            )}
 
             <TouchableOpacity
               style={[styles.button, isLoading && styles.buttonDisabled]}
@@ -208,6 +252,16 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     borderWidth: 1,
     borderColor: colors.border,
+  },
+  errorContainer: {
+    backgroundColor: '#FFF1F0',
+    borderRadius: borderRadius.sm,
+    padding: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  errorText: {
+    color: colors.overdue,
+    fontSize: fontSize.sm,
   },
   button: {
     backgroundColor: colors.accent,

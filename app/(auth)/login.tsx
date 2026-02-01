@@ -13,31 +13,52 @@ import {
 import { Link, useRouter } from 'expo-router';
 import { colors, spacing, borderRadius, fontSize, fontWeight, shadows } from '@/lib/theme';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { enableGuestMode } from '@/lib/guestMode';
+import { enableGuestMode, isGuestMode } from '@/lib/guestMode';
 import * as Haptics from 'expo-haptics';
+import { useAuth } from '@/lib/auth';
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const router = useRouter();
   const [guestLoading, setGuestLoading] = useState(false);
+  const { signIn } = useAuth();
 
   const handleLogin = async () => {
     if (!email.trim() || !password) {
       Alert.alert('Error', 'Please enter email and password');
       return;
     }
+
     setIsLoading(true);
     setError(null);
+
     try {
-      // Authentication requires expo dev client
-      Alert.alert('Info', 'Authentication requires Expo Dev Client or standalone build. Guest mode is available for testing.');
-    } catch (err) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+      // Check if user is coming from guest mode
+      const wasGuest = await isGuestMode();
+
+      await signIn(email, password);
+
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
+      if (wasGuest) {
+        Alert.alert(
+          'Welcome!',
+          'Your guest reminders have been synced to your account.',
+          [{ text: 'OK', onPress: () => router.replace('/(tabs)') }]
+        );
+      } else {
+        router.replace('/(tabs)');
+      }
+    } catch (err: any) {
       console.error('Login error:', err);
-      setError(err as Error);
-      Alert.alert('Error', 'Authentication requires Expo Dev Client. Please use Guest Mode to explore the app.');
+      setError(err.message || 'Failed to sign in');
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert('Error', err.message || 'Failed to sign in. Please check your credentials.');
     } finally {
       setIsLoading(false);
     }
@@ -80,7 +101,10 @@ export default function LoginScreen() {
                 placeholder="Email"
                 placeholderTextColor={colors.textTertiary}
                 value={email}
-                onChangeText={setEmail}
+                onChangeText={(text) => {
+                  setEmail(text);
+                  setError(null);
+                }}
                 autoCapitalize="none"
                 keyboardType="email-address"
                 autoComplete="email"
@@ -94,7 +118,10 @@ export default function LoginScreen() {
                 placeholder="Password"
                 placeholderTextColor={colors.textTertiary}
                 value={password}
-                onChangeText={setPassword}
+                onChangeText={(text) => {
+                  setPassword(text);
+                  setError(null);
+                }}
                 secureTextEntry
                 autoComplete="password"
                 editable={!isLoading}
@@ -103,7 +130,7 @@ export default function LoginScreen() {
 
             {error && (
               <View style={styles.errorContainer}>
-                <Text style={styles.errorText}>{error.message}</Text>
+                <Text style={styles.errorText}>{error}</Text>
               </View>
             )}
 
@@ -145,7 +172,7 @@ export default function LoginScreen() {
               {guestLoading ? (
                 <ActivityIndicator color={colors.accent} />
               ) : (
-                <Text style={styles.guestButtonText}>Explore Reminder as a Guest</Text>
+                <Text style={styles.guestButtonText}>Explore Remindr as a Guest</Text>
               )}
             </TouchableOpacity>
 

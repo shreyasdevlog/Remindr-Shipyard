@@ -32,6 +32,7 @@ import {
 } from '@/lib/guestMode';
 import { useSubscription } from '@/lib/subscription';
 import { ProPaywall } from '@/components/ProPaywall';
+import { syncFromCloud, getLastSyncTime, formatSyncTime } from '@/lib/sync';
 
 interface ReminderGroup {
   title: string;
@@ -50,6 +51,7 @@ export default function HomeScreen() {
   const [selectedReminder, setSelectedReminder] = useState<Reminder | null>(null);
   const [isGuest, setIsGuest] = useState(false);
   const [paywallVisible, setPaywallVisible] = useState(false);
+  const [lastSyncTime, setLastSyncTime] = useState<Date | null>(null);
 
   const loadReminders = useCallback(async () => {
     const guestMode = await isGuestMode();
@@ -64,6 +66,14 @@ export default function HomeScreen() {
         );
         setReminders(activeReminders as any);
       } else if (user) {
+        // Sync from cloud for authenticated users
+        try {
+          await syncFromCloud(user.id);
+        } catch (syncError) {
+          console.error('Sync error:', syncError);
+          // Continue to load reminders even if sync fails
+        }
+
         // Load authenticated reminders from Supabase
         const { data, error } = await supabase
           .from('reminders')
@@ -75,6 +85,10 @@ export default function HomeScreen() {
         if (error) throw error;
 
         setReminders(data || []);
+
+        // Update last sync time
+        const syncTime = await getLastSyncTime();
+        setLastSyncTime(syncTime);
       }
     } catch (error) {
       console.error('Error loading reminders:', error);
@@ -231,7 +245,12 @@ export default function HomeScreen() {
       <View style={styles.header}>
         <View>
           <Text style={styles.logo}>REMINDR</Text>
-          <Text style={styles.tagline}>Your life, synced.</Text>
+          <View style={styles.taglineRow}>
+            <Text style={styles.tagline}>Your life, synced.</Text>
+            {!isGuest && lastSyncTime && (
+              <Text style={styles.syncStatus}> • Synced {formatSyncTime(lastSyncTime)}</Text>
+            )}
+          </View>
         </View>
       </View>
 
@@ -443,10 +462,18 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     letterSpacing: -0.5,
   },
+  taglineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 2,
+  },
   tagline: {
     fontSize: fontSize.sm,
     color: colors.textSecondary,
-    marginTop: 2,
+  },
+  syncStatus: {
+    fontSize: fontSize.xs,
+    color: colors.textTertiary,
   },
   content: {
     flex: 1,
