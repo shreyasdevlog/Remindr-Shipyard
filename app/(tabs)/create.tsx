@@ -124,8 +124,10 @@ export default function CreateReminderScreen() {
       const scheduledAt = new Date(date);
       scheduledAt.setHours(time.getHours(), time.getMinutes(), 0, 0);
 
-      if (scheduledAt <= new Date()) {
-        Alert.alert('Error', 'Please select a future date and time');
+      // Allow reminders scheduled within the next minute (for "now" reminders)
+      const minTime = new Date(Date.now() - 60 * 1000);
+      if (scheduledAt < minTime) {
+        Alert.alert('Error', 'Please select a current or future time');
         setLoading(false);
         return;
       }

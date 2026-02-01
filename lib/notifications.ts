@@ -12,6 +12,13 @@ export async function scheduleReminderNotification(
   const { reminder } = params;
 
   const scheduledDate = new Date(reminder.scheduled_at);
+  const now = new Date();
+
+  // Calculate seconds from now
+  const secondsFromNow = Math.floor((scheduledDate.getTime() - now.getTime()) / 1000);
+
+  // Ensure at least 1 second in the future
+  const seconds = secondsFromNow > 0 ? secondsFromNow : 1;
 
   const notificationId = await Notifications.scheduleNotificationAsync({
     content: {
@@ -23,7 +30,11 @@ export async function scheduleReminderNotification(
       },
       categoryIdentifier: 'reminder-actions',
     },
-    trigger: scheduledDate as any,
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+      seconds,
+      repeats: false,
+    },
   });
 
   return notificationId;

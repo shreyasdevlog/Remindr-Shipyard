@@ -14,7 +14,7 @@ import { useAuth } from '@/lib/auth';
 import { supabase, Reminder } from '@/lib/supabase';
 import { colors, spacing, borderRadius, fontSize, fontWeight, shadows } from '@/lib/theme';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import Animated, {
   useSharedValue,
@@ -99,9 +99,14 @@ export default function HomeScreen() {
     }
   }, [user]);
 
-  useEffect(() => {
-    loadReminders();
+  // Reload reminders when screen comes into focus
+  useFocusEffect(
+    useCallback(() => {
+      loadReminders();
+    }, [loadReminders])
+  );
 
+  useEffect(() => {
     // Update last_sync_at for authenticated users
     if (user && !isGuest) {
       supabase
@@ -145,6 +150,13 @@ export default function HomeScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
       if (isGuest) {
+        // For guest mode, cancel notification
+        const { cancelNotification } = await import('@/lib/notifications');
+
+        if (reminder.notification_id) {
+          await cancelNotification(reminder.notification_id);
+        }
+
         // Update guest reminder
         await updateGuestReminder(reminder.id, {
           status: 'completed',
@@ -180,10 +192,24 @@ export default function HomeScreen() {
 
     try {
       if (isGuest) {
-        // Update guest reminder
+        // For guest mode, cancel old notification and schedule new one
+        const { scheduleReminderNotification, cancelNotification } = await import('@/lib/notifications');
+
+        if (selectedReminder.notification_id) {
+          await cancelNotification(selectedReminder.notification_id);
+        }
+
+        const newNotificationId = await scheduleReminderNotification({
+          reminder: {
+            ...selectedReminder,
+            scheduled_at: snoozeUntil.toISOString(),
+          },
+        });
+
         await updateGuestReminder(selectedReminder.id, {
           status: 'snoozed',
           scheduled_at: snoozeUntil.toISOString(),
+          notification_id: newNotificationId,
         });
       } else {
         // Use Supabase snooze
@@ -324,7 +350,6 @@ function ReminderCard({
   onSnooze: (reminder: Reminder) => void;
 }) {
   const translateX = useSharedValue(0);
-  const [actionsVisible, setActionsVisible] = useState(false);
 
   const scheduledDate = new Date(reminder.scheduled_at);
   const now = new Date();
@@ -366,12 +391,12 @@ function ReminderCard({
           runOnJS(onMarkDone)(reminder);
         });
       } else if (event.translationX < -40) {
-        // Swipe left - Edit
-        translateX.value = withTiming(-80, { duration: 200 });
-        runOnJS(setActionsVisible)(true);
+        // Swipe left - Snooze
+        translateX.value = withTiming(0, { duration: 200 });
+        runOnJS(Haptics.impactAsync)(Haptics.ImpactFeedbackStyle.Light);
+        runOnJS(onSnooze)(reminder);
       } else {
         translateX.value = withTiming(0);
-        runOnJS(setActionsVisible)(false);
       }
     });
 
@@ -381,34 +406,13 @@ function ReminderCard({
 
   return (
     <View style={styles.cardWrapper}>
-      {actionsVisible && (
-        <View style={styles.actions}>
-          <TouchableOpacity
-            style={[styles.actionButton, { marginRight: spacing.sm }]}
-            onPress={() => {
-              translateX.value = withTiming(0);
-              setActionsVisible(false);
-              onSnooze(reminder);
-            }}
-          >
-            <Ionicons name="time" size={20} color="#FFFFFF" />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.actionButton}
-            onPress={() => {
-              translateX.value = withTiming(0);
-              setActionsVisible(false);
-              onEdit();
-            }}
-          >
-            <Ionicons name="pencil" size={20} color="#FFFFFF" />
-          </TouchableOpacity>
-        </View>
-      )}
-
       <GestureDetector gesture={panGesture}>
         <Animated.View style={[styles.card, isOverdue && styles.cardOverdue, animatedStyle]}>
-          <View style={styles.cardContent}>
+          <TouchableOpacity
+            style={styles.cardContent}
+            onPress={onEdit}
+            activeOpacity={0.7}
+          >
             <View style={styles.cardHeader}>
               <Text style={styles.cardTitle} numberOfLines={2}>
                 {reminder.title}
@@ -423,7 +427,7 @@ function ReminderCard({
                 {formatTime(scheduledDate)}
               </Text>
             </View>
-          </View>
+          </TouchableOpacity>
 
           <TouchableOpacity
             style={styles.checkButton}
