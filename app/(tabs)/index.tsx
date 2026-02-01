@@ -12,7 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/lib/auth';
 import { supabase, Reminder } from '@/lib/supabase';
-import { colors, spacing, borderRadius, fontSize, fontWeight, shadows } from '@/lib/theme';
+import { getColors, spacing, borderRadius, fontSize, fontWeight, shadows } from '@/lib/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -33,6 +33,9 @@ import {
 import { useSubscription } from '@/lib/subscription';
 import { ProPaywall } from '@/components/ProPaywall';
 import { syncFromCloud, getLastSyncTime, formatSyncTime } from '@/lib/sync';
+import { useTheme } from '@/lib/themeContext';
+import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Path, Circle } from 'react-native-svg';
 
 interface ReminderGroup {
   title: string;
@@ -43,6 +46,8 @@ interface ReminderGroup {
 export default function HomeScreen() {
   const { user } = useAuth();
   const { isPro } = useSubscription();
+  const { isDark } = useTheme();
+  const colors = getColors(isDark);
   const router = useRouter();
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [loading, setLoading] = useState(true);
@@ -258,7 +263,7 @@ export default function HomeScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={colors.accent} />
         </View>
@@ -267,14 +272,16 @@ export default function HomeScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={styles.header}>
         <View>
-          <Text style={styles.logo}>REMINDR</Text>
+          <Text style={[styles.logo, { color: colors.textPrimary }]}>REMINDR</Text>
           <View style={styles.taglineRow}>
-            <Text style={styles.tagline}>Your life, synced.</Text>
+            <Text style={[styles.tagline, { color: colors.textSecondary }]}>Your life, synced.</Text>
             {!isGuest && lastSyncTime && (
-              <Text style={styles.syncStatus}> • Synced {formatSyncTime(lastSyncTime)}</Text>
+              <Text style={[styles.syncStatus, { color: colors.textTertiary }]}>
+                {' • Synced '}{formatSyncTime(lastSyncTime)}
+              </Text>
             )}
           </View>
         </View>
@@ -288,17 +295,40 @@ export default function HomeScreen() {
         }
       >
         {groups.length === 0 ? (
-          <View style={styles.emptyState}>
-            <Ionicons name="checkmark-circle-outline" size={64} color={colors.textTertiary} />
-            <Text style={styles.emptyTitle}>All caught up!</Text>
-            <Text style={styles.emptyText}>
+          <View style={[styles.emptyState, { backgroundColor: colors.background }]}>
+            {/* Minimalist checkmark illustration */}
+            <Svg width="120" height="120" viewBox="0 0 120 120">
+              <Circle
+                cx="60"
+                cy="60"
+                r="50"
+                stroke={colors.accent}
+                strokeWidth="2"
+                fill="none"
+                opacity="0.2"
+              />
+              <Path
+                d="M 40 60 L 52 72 L 80 44"
+                stroke={colors.accent}
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="none"
+                opacity="0.6"
+              />
+            </Svg>
+            <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>All caught up!</Text>
+            <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
               You have no pending reminders. Tap the + button to create one.
             </Text>
           </View>
         ) : (
           groups.map((group, index) => (
             <View key={index} style={styles.group}>
-              <Text style={[styles.groupTitle, group.highlight && styles.groupTitleHighlight]}>
+              <Text style={[
+                styles.groupTitle,
+                { color: group.highlight ? colors.overdue : colors.textSecondary }
+              ]}>
                 {group.title}
               </Text>
               {group.reminders.map((reminder) => (
@@ -308,6 +338,7 @@ export default function HomeScreen() {
                   onMarkDone={markAsDone}
                   onEdit={() => router.push(`/(tabs)/create?id=${reminder.id}` as any)}
                   onSnooze={handleSnooze}
+                  colors={colors}
                 />
               ))}
             </View>
@@ -343,11 +374,13 @@ function ReminderCard({
   onMarkDone,
   onEdit,
   onSnooze,
+  colors,
 }: {
   reminder: Reminder;
   onMarkDone: (reminder: Reminder) => void;
   onEdit: () => void;
   onSnooze: (reminder: Reminder) => void;
+  colors: ReturnType<typeof getColors>;
 }) {
   const translateX = useSharedValue(0);
 
@@ -407,22 +440,37 @@ function ReminderCard({
   return (
     <View style={styles.cardWrapper}>
       <GestureDetector gesture={panGesture}>
-        <Animated.View style={[styles.card, isOverdue && styles.cardOverdue, animatedStyle]}>
+        <Animated.View style={[styles.card, { backgroundColor: colors.card }, animatedStyle]}>
+          {/* Premium gradient border at top */}
+          {!isOverdue && (
+            <LinearGradient
+              colors={colors.cardGradient as unknown as readonly [string, string, ...string[]]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.cardGradientBorder}
+            />
+          )}
+          {isOverdue && (
+            <View style={[styles.cardGradientBorder, { backgroundColor: colors.overdue }]} />
+          )}
+
           <TouchableOpacity
             style={styles.cardContent}
             onPress={onEdit}
             activeOpacity={0.7}
           >
             <View style={styles.cardHeader}>
-              <Text style={styles.cardTitle} numberOfLines={2}>
+              <Text style={[styles.cardTitle, { color: colors.textPrimary }]} numberOfLines={2}>
                 {reminder.title}
               </Text>
               {formatRecurrence(reminder.recurrence) && (
-                <Text style={styles.recurrenceLabel}>{formatRecurrence(reminder.recurrence)}</Text>
+                <Text style={[styles.recurrenceLabel, { color: colors.textSecondary }]}>
+                  {formatRecurrence(reminder.recurrence)}
+                </Text>
               )}
             </View>
             <View style={styles.cardFooter}>
-              <Text style={[styles.cardTime, isOverdue && styles.cardTimeOverdue]}>
+              <Text style={[styles.cardTime, { color: isOverdue ? colors.overdue : colors.textSecondary }]}>
                 {isOverdue ? 'Overdue · ' : ''}
                 {formatTime(scheduledDate)}
               </Text>
@@ -433,7 +481,7 @@ function ReminderCard({
             style={styles.checkButton}
             onPress={() => onMarkDone(reminder)}
           >
-            <View style={styles.checkCircle}>
+            <View style={[styles.checkCircle, { borderColor: colors.accent }]}>
               <Ionicons name="checkmark" size={20} color={colors.accent} />
             </View>
           </TouchableOpacity>
@@ -446,7 +494,6 @@ function ReminderCard({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
   },
   loadingContainer: {
     flex: 1,
@@ -463,7 +510,6 @@ const styles = StyleSheet.create({
   logo: {
     fontSize: fontSize.xxl,
     fontWeight: fontWeight.bold,
-    color: colors.textPrimary,
     letterSpacing: -0.5,
   },
   taglineRow: {
@@ -473,11 +519,9 @@ const styles = StyleSheet.create({
   },
   tagline: {
     fontSize: fontSize.sm,
-    color: colors.textSecondary,
   },
   syncStatus: {
     fontSize: fontSize.xs,
-    color: colors.textTertiary,
   },
   content: {
     flex: 1,
@@ -492,29 +536,32 @@ const styles = StyleSheet.create({
   groupTitle: {
     fontSize: fontSize.sm,
     fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: spacing.sm,
-  },
-  groupTitleHighlight: {
-    color: colors.overdue,
   },
   cardWrapper: {
     marginBottom: spacing.sm,
     position: 'relative',
   },
   card: {
-    backgroundColor: colors.card,
     borderRadius: borderRadius.lg,
     padding: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     ...shadows.card,
+    overflow: 'hidden',
+  },
+  cardGradientBorder: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 3,
   },
   cardOverdue: {
     borderLeftWidth: 4,
-    borderLeftColor: colors.overdue,
+    borderLeftColor: 'transparent',
   },
   cardContent: {
     flex: 1,
@@ -528,12 +575,10 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontSize: fontSize.md,
     fontWeight: fontWeight.medium,
-    color: colors.textPrimary,
     flex: 1,
   },
   recurrenceLabel: {
     fontSize: fontSize.xs,
-    color: colors.textSecondary,
   },
   cardFooter: {
     flexDirection: 'row',
@@ -541,10 +586,8 @@ const styles = StyleSheet.create({
   },
   cardTime: {
     fontSize: fontSize.sm,
-    color: colors.textSecondary,
   },
   cardTimeOverdue: {
-    color: colors.overdue,
     fontWeight: fontWeight.medium,
   },
   checkButton: {
@@ -555,7 +598,6 @@ const styles = StyleSheet.create({
     height: 32,
     borderRadius: borderRadius.full,
     borderWidth: 2,
-    borderColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -572,7 +614,6 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: borderRadius.full,
-    backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -585,13 +626,11 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: fontSize.xl,
     fontWeight: fontWeight.semibold,
-    color: colors.textPrimary,
     marginTop: spacing.md,
     marginBottom: spacing.xs,
   },
   emptyText: {
     fontSize: fontSize.md,
-    color: colors.textSecondary,
     textAlign: 'center',
     paddingHorizontal: spacing.xl,
     lineHeight: 22,

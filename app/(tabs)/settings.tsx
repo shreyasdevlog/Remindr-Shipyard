@@ -11,7 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/lib/auth';
 import { supabase, User } from '@/lib/supabase';
-import { colors, spacing, borderRadius, fontSize, fontWeight, shadows } from '@/lib/theme';
+import { getColors, spacing, borderRadius, fontSize, fontWeight, shadows } from '@/lib/theme';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
@@ -20,10 +20,13 @@ import { useSubscription } from '@/lib/subscription';
 import { ProPaywall } from '@/components/ProPaywall';
 import { getUserDevices, removeDevice, getCurrentDeviceToken, formatLastActive } from '@/lib/deviceManagement';
 import type { Device } from '@/lib/supabase';
+import { useTheme } from '@/lib/themeContext';
 
 export default function SettingsScreen() {
   const { user: authUser, isGuest: authIsGuest, signOut } = useAuth();
   const { isPro, proExpiryDate, manageSubscription } = useSubscription();
+  const { isDark, themeMode, setThemeMode } = useTheme();
+  const colors = getColors(isDark);
   const [userProfile, setUserProfile] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [isGuest, setIsGuest] = useState(false);
@@ -166,9 +169,30 @@ export default function SettingsScreen() {
     );
   };
 
+  const handleThemeToggle = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const modes: ('light' | 'dark' | 'system')[] = ['light', 'dark', 'system'];
+    const currentIndex = modes.indexOf(themeMode);
+    const nextMode = modes[(currentIndex + 1) % modes.length];
+    setThemeMode(nextMode);
+  };
+
+  const getThemeLabel = () => {
+    switch (themeMode) {
+      case 'light':
+        return 'Light';
+      case 'dark':
+        return 'Dark';
+      case 'system':
+        return 'System';
+      default:
+        return 'Light';
+    }
+  };
+
   if (loading) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={colors.accent} />
         </View>
@@ -177,27 +201,30 @@ export default function SettingsScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={styles.header}>
-        <Text style={styles.title}>Settings</Text>
+        <Text style={[styles.title, { color: colors.textPrimary }]}>Settings</Text>
       </View>
 
       <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
         {/* Subscription Section */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Subscription</Text>
+          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Subscription</Text>
 
-          <View style={styles.card}>
+          <View style={[styles.card, { backgroundColor: colors.card }]}>
             {isPro ? (
               /* Pro User Card */
               <>
                 <View style={styles.proCard}>
                   <View style={styles.proHeader}>
-                    <View style={styles.proIconContainer}>
-                      <Ionicons name="star" size={32} color="#FFD700" />
+                    <View style={[styles.proIconContainer, { backgroundColor: colors.background }]}>
+                      <Ionicons name="star" size={32} color={colors.proGold} />
                     </View>
                     <View style={styles.proInfo}>
-                      <Text style={styles.proTitle}>Pro Active</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                        <Text style={[styles.proTitle, { color: colors.textPrimary }]}>Pro Active</Text>
+                        <Ionicons name="star" size={16} color={colors.proGold} />
+                      </View>
                       <Text style={styles.proSubtitle}>
                         {proExpiryDate
                           ? `Active until ${new Date(proExpiryDate).toLocaleDateString('en-US', {
@@ -243,12 +270,17 @@ export default function SettingsScreen() {
               /* Free User Upgrade Card */
               <View style={styles.upgradeCard}>
                 <View style={styles.upgradeHeader}>
-                  <View style={styles.upgradeIconContainer}>
-                    <Ionicons name="star-outline" size={32} color={colors.accent} />
+                  <View style={[styles.upgradeIconContainer, { backgroundColor: colors.background }]}>
+                    <Ionicons name="star" size={32} color={colors.proGold} />
                   </View>
                   <View style={styles.upgradeInfo}>
-                    <Text style={styles.upgradeTitle}>Upgrade to Pro</Text>
-                    <Text style={styles.upgradeSubtitle}>Unlock all features</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                      <Text style={[styles.upgradeTitle, { color: colors.textPrimary }]}>Upgrade to Pro</Text>
+                      <Ionicons name="star" size={16} color={colors.proGold} />
+                    </View>
+                    <Text style={[styles.upgradeSubtitle, { color: colors.textSecondary }]}>
+                      Unlock all features
+                    </Text>
                   </View>
                 </View>
 
@@ -286,11 +318,11 @@ export default function SettingsScreen() {
 
         {/* Account Section */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Account</Text>
+          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Account</Text>
 
           {isGuest ? (
             /* Guest Mode Card */
-            <View style={styles.card}>
+            <View style={[styles.card, { backgroundColor: colors.card }]}>
               <View style={styles.guestModeCard}>
                 <View style={styles.guestHeader}>
                   <View style={styles.guestIconContainer}>
@@ -330,7 +362,7 @@ export default function SettingsScreen() {
             </View>
           ) : (
             /* Authenticated User Card */
-            <View style={styles.card}>
+            <View style={[styles.card, { backgroundColor: colors.card }]}>
               <View style={styles.settingRow}>
                 <View style={styles.iconContainer}>
                   <Ionicons name="person" size={20} color={colors.accent} />
@@ -363,9 +395,9 @@ export default function SettingsScreen() {
         {/* Devices Section - Only for authenticated users */}
         {!isGuest && devices.length > 0 && (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Devices</Text>
+            <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Devices</Text>
 
-            <View style={styles.card}>
+            <View style={[styles.card, { backgroundColor: colors.card }]}>
               {devices.map((device, index) => {
                 const isCurrentDevice = device.device_token === currentDeviceToken;
 
@@ -417,9 +449,9 @@ export default function SettingsScreen() {
 
         {/* General Section */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>General</Text>
+          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>General</Text>
 
-          <View style={styles.card}>
+          <View style={[styles.card, { backgroundColor: colors.card }]}>
             <TouchableOpacity style={styles.settingRow}>
               <View style={styles.iconContainer}>
                 <Ionicons name="notifications" size={20} color={colors.accent} />
@@ -432,13 +464,19 @@ export default function SettingsScreen() {
 
             <View style={styles.divider} />
 
-            <TouchableOpacity style={styles.settingRow}>
-              <View style={styles.iconContainer}>
-                <Ionicons name="moon" size={20} color={colors.accent} />
+            <TouchableOpacity style={styles.settingRow} onPress={handleThemeToggle}>
+              <View style={[styles.iconContainer, { backgroundColor: colors.background }]}>
+                <Ionicons
+                  name={isDark ? 'moon' : 'sunny'}
+                  size={20}
+                  color={colors.accent}
+                />
               </View>
               <View style={styles.settingContent}>
-                <Text style={styles.settingLabel}>Theme</Text>
-                <Text style={styles.settingValue}>Light</Text>
+                <Text style={[styles.settingLabel, { color: colors.textPrimary }]}>Theme</Text>
+                <Text style={[styles.settingValue, { color: colors.textSecondary }]}>
+                  {getThemeLabel()}
+                </Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color={colors.textTertiary} />
             </TouchableOpacity>
@@ -447,9 +485,9 @@ export default function SettingsScreen() {
 
         {/* About Section */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>About</Text>
+          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>About</Text>
 
-          <View style={styles.card}>
+          <View style={[styles.card, { backgroundColor: colors.card }]}>
             <View style={styles.aboutContent}>
               <Text style={styles.aboutLogo}>REMINDR</Text>
               <Text style={styles.aboutTagline}>Your life, synced.</Text>
@@ -484,7 +522,7 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    
   },
   loadingContainer: {
     flex: 1,
@@ -498,7 +536,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: fontSize.xxxl,
     fontWeight: fontWeight.bold,
-    color: colors.textPrimary,
+    
   },
   content: {
     flex: 1,
@@ -513,13 +551,13 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: fontSize.sm,
     fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
+    
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: spacing.sm,
   },
   card: {
-    backgroundColor: colors.card,
+    
     borderRadius: borderRadius.lg,
     overflow: 'hidden',
     ...shadows.card,
@@ -533,7 +571,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: borderRadius.sm,
-    backgroundColor: colors.background,
+    
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: spacing.md,
@@ -544,16 +582,16 @@ const styles = StyleSheet.create({
   settingLabel: {
     fontSize: fontSize.md,
     fontWeight: fontWeight.medium,
-    color: colors.textPrimary,
+    
     marginBottom: 2,
   },
   settingValue: {
     fontSize: fontSize.sm,
-    color: colors.textSecondary,
+    
   },
   divider: {
     height: 1,
-    backgroundColor: colors.divider,
+    
     marginLeft: spacing.md + 32 + spacing.md,
   },
   aboutContent: {
@@ -563,27 +601,27 @@ const styles = StyleSheet.create({
   aboutLogo: {
     fontSize: fontSize.xxl,
     fontWeight: fontWeight.bold,
-    color: colors.textPrimary,
+    
     letterSpacing: -0.5,
   },
   aboutTagline: {
     fontSize: fontSize.md,
-    color: colors.textSecondary,
+    
     marginTop: spacing.xs,
   },
   aboutText: {
     fontSize: fontSize.sm,
-    color: colors.textSecondary,
+    
     textAlign: 'center',
     lineHeight: 20,
   },
   aboutVersion: {
     fontSize: fontSize.xs,
-    color: colors.textTertiary,
+    
     marginTop: spacing.xs,
   },
   signOutButton: {
-    backgroundColor: colors.card,
+    
     borderRadius: borderRadius.md,
     padding: spacing.md,
     alignItems: 'center',
@@ -592,7 +630,7 @@ const styles = StyleSheet.create({
   signOutText: {
     fontSize: fontSize.md,
     fontWeight: fontWeight.semibold,
-    color: colors.overdue,
+    
   },
   guestModeCard: {
     padding: spacing.md,
@@ -605,7 +643,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: borderRadius.lg,
-    backgroundColor: colors.background,
+    
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: spacing.md,
@@ -616,12 +654,12 @@ const styles = StyleSheet.create({
   guestModeTitle: {
     fontSize: fontSize.lg,
     fontWeight: fontWeight.bold,
-    color: colors.textPrimary,
+    
     marginBottom: 2,
   },
   guestModeSubtitle: {
     fontSize: fontSize.sm,
-    color: colors.textSecondary,
+    
   },
   guestFeaturesList: {
     marginBottom: spacing.md,
@@ -633,11 +671,11 @@ const styles = StyleSheet.create({
   },
   guestFeatureText: {
     fontSize: fontSize.sm,
-    color: colors.textSecondary,
+    
     marginLeft: spacing.sm,
   },
   upgradeButton: {
-    backgroundColor: colors.accent,
+    
     borderRadius: borderRadius.md,
     padding: spacing.md,
     flexDirection: 'row',
@@ -662,7 +700,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: borderRadius.lg,
-    backgroundColor: colors.background,
+    
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: spacing.md,
@@ -673,12 +711,12 @@ const styles = StyleSheet.create({
   proTitle: {
     fontSize: fontSize.lg,
     fontWeight: fontWeight.bold,
-    color: colors.textPrimary,
+    
     marginBottom: 2,
   },
   proSubtitle: {
     fontSize: fontSize.sm,
-    color: colors.textSecondary,
+    
   },
   proFeaturesList: {
     marginBottom: spacing.md,
@@ -690,11 +728,11 @@ const styles = StyleSheet.create({
   },
   proFeatureText: {
     fontSize: fontSize.sm,
-    color: colors.textSecondary,
+    
     marginLeft: spacing.sm,
   },
   manageButton: {
-    backgroundColor: colors.background,
+    
     borderRadius: borderRadius.md,
     padding: spacing.md,
     flexDirection: 'row',
@@ -703,7 +741,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   manageButtonText: {
-    color: colors.accent,
+    
     fontSize: fontSize.md,
     fontWeight: fontWeight.semibold,
   },
@@ -718,7 +756,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: borderRadius.lg,
-    backgroundColor: colors.background,
+    
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: spacing.md,
@@ -729,12 +767,12 @@ const styles = StyleSheet.create({
   upgradeTitle: {
     fontSize: fontSize.lg,
     fontWeight: fontWeight.bold,
-    color: colors.textPrimary,
+    
     marginBottom: 2,
   },
   upgradeSubtitle: {
     fontSize: fontSize.sm,
-    color: colors.textSecondary,
+    
   },
   upgradeFeaturesList: {
     marginBottom: spacing.md,
@@ -746,7 +784,7 @@ const styles = StyleSheet.create({
   },
   upgradeFeatureText: {
     fontSize: fontSize.sm,
-    color: colors.textSecondary,
+    
     marginLeft: spacing.sm,
   },
   deviceRow: {
@@ -765,16 +803,16 @@ const styles = StyleSheet.create({
   deviceName: {
     fontSize: fontSize.md,
     fontWeight: fontWeight.medium,
-    color: colors.textPrimary,
+    
   },
   currentDeviceBadge: {
     fontSize: fontSize.xs,
     fontWeight: fontWeight.medium,
-    color: colors.accent,
+    
   },
   deviceTime: {
     fontSize: fontSize.sm,
-    color: colors.textSecondary,
+    
   },
   removeDeviceButton: {
     padding: spacing.sm,

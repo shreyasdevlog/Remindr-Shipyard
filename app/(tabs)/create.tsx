@@ -13,7 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
-import { colors, spacing, borderRadius, fontSize, fontWeight, shadows } from '@/lib/theme';
+import { getColors, spacing, borderRadius, fontSize, fontWeight, shadows } from '@/lib/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -29,12 +29,15 @@ import {
 import { useSubscription } from '@/lib/subscription';
 import { ProPaywall } from '@/components/ProPaywall';
 import { isRecurrenceRuleLocked } from '@/lib/featureGating';
+import { useTheme } from '@/lib/themeContext';
 
 type RecurrenceType = 'none' | 'daily' | 'weekdays' | 'weekly';
 
 export default function CreateReminderScreen() {
   const { user } = useAuth();
   const { isPro } = useSubscription();
+  const { isDark } = useTheme();
+  const colors = getColors(isDark);
   const router = useRouter();
   const params = useLocalSearchParams();
   const editingId = params.id as string | undefined;
@@ -319,7 +322,7 @@ export default function CreateReminderScreen() {
 
   if (loadingReminder) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={colors.accent} />
         </View>
@@ -328,21 +331,23 @@ export default function CreateReminderScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.closeButton}>
           <Ionicons name="close" size={28} color={colors.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>{editingId ? 'Edit Reminder' : 'Add Reminder'}</Text>
+        <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>
+          {editingId ? 'Edit Reminder' : 'Add Reminder'}
+        </Text>
         <View style={{ width: 28 }} />
       </View>
 
       <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
         {/* Title */}
         <View style={styles.section}>
-          <Text style={styles.label}>Title</Text>
+          <Text style={[styles.label, { color: colors.textSecondary }]}>Title</Text>
           <TextInput
-            style={styles.input}
+            style={[styles.input, {  color: colors.textPrimary }]}
             placeholder="What needs to be done?"
             placeholderTextColor={colors.textTertiary}
             value={title}
@@ -353,9 +358,9 @@ export default function CreateReminderScreen() {
 
         {/* Notes */}
         <View style={styles.section}>
-          <Text style={styles.label}>Notes</Text>
+          <Text style={[styles.label, { color: colors.textSecondary }]}>Notes</Text>
           <TextInput
-            style={[styles.input, styles.textArea]}
+            style={[styles.input, styles.textArea, {  color: colors.textPrimary }]}
             placeholder="Add notes..."
             placeholderTextColor={colors.textTertiary}
             value={notes}
@@ -508,7 +513,7 @@ export default function CreateReminderScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    
   },
   loadingContainer: {
     flex: 1,
@@ -522,8 +527,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    backgroundColor: colors.card,
+    
+    
   },
   closeButton: {
     padding: spacing.xs,
@@ -531,7 +536,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: fontSize.lg,
     fontWeight: fontWeight.semibold,
-    color: colors.textPrimary,
+    
   },
   content: {
     flex: 1,
@@ -545,17 +550,17 @@ const styles = StyleSheet.create({
   label: {
     fontSize: fontSize.sm,
     fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
+    
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: spacing.sm,
   },
   input: {
-    backgroundColor: colors.card,
+    
     borderRadius: borderRadius.md,
     padding: spacing.md,
     fontSize: fontSize.md,
-    color: colors.textPrimary,
+    
     ...shadows.card,
   },
   textArea: {
@@ -568,7 +573,7 @@ const styles = StyleSheet.create({
   },
   dateTimeButton: {
     flex: 1,
-    backgroundColor: colors.card,
+    
     borderRadius: borderRadius.md,
     padding: spacing.md,
     flexDirection: 'row',
@@ -578,7 +583,7 @@ const styles = StyleSheet.create({
   },
   dateTimeText: {
     fontSize: fontSize.md,
-    color: colors.textPrimary,
+    
     fontWeight: fontWeight.medium,
   },
   repeatOptions: {
@@ -587,20 +592,20 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   repeatOption: {
-    backgroundColor: colors.card,
+    
     borderRadius: borderRadius.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderWidth: 1,
-    borderColor: colors.border,
+    
   },
   repeatOptionActive: {
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
+    
+    
   },
   repeatOptionText: {
     fontSize: fontSize.sm,
-    color: colors.textPrimary,
+    
     fontWeight: fontWeight.medium,
   },
   repeatOptionTextActive: {
@@ -610,7 +615,7 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   repeatOptionTextLocked: {
-    color: colors.textTertiary,
+    
   },
   lockIcon: {
     position: 'absolute',
@@ -619,13 +624,13 @@ const styles = StyleSheet.create({
     width: 18,
     height: 18,
     borderRadius: borderRadius.full,
-    backgroundColor: colors.card,
+    
     alignItems: 'center',
     justifyContent: 'center',
     ...shadows.card,
   },
   saveButton: {
-    backgroundColor: colors.accent,
+    
     borderRadius: borderRadius.md,
     padding: spacing.md,
     alignItems: 'center',
@@ -645,7 +650,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   deleteButtonText: {
-    color: colors.overdue,
+    
     fontSize: fontSize.md,
     fontWeight: fontWeight.medium,
   },

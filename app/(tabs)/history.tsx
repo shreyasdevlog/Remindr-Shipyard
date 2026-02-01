@@ -10,12 +10,16 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/lib/auth';
 import { supabase, Reminder } from '@/lib/supabase';
-import { colors, spacing, borderRadius, fontSize, fontWeight, shadows } from '@/lib/theme';
+import { getColors, spacing, borderRadius, fontSize, fontWeight, shadows } from '@/lib/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { isGuestMode, getGuestReminders } from '@/lib/guestMode';
+import { useTheme } from '@/lib/themeContext';
+import { LinearGradient } from 'expo-linear-gradient';
 
 export default function HistoryScreen() {
   const { user } = useAuth();
+  const { isDark } = useTheme();
+  const colors = getColors(isDark);
   const [completedReminders, setCompletedReminders] = useState<Reminder[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -92,7 +96,7 @@ export default function HistoryScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={colors.accent} />
         </View>
@@ -101,9 +105,9 @@ export default function HistoryScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={styles.header}>
-        <Text style={styles.title}>History</Text>
+        <Text style={[styles.title, { color: colors.textPrimary }]}>History</Text>
       </View>
 
       <ScrollView
@@ -116,25 +120,32 @@ export default function HistoryScreen() {
         {dateKeys.length === 0 ? (
           <View style={styles.emptyState}>
             <Ionicons name="time-outline" size={64} color={colors.textTertiary} />
-            <Text style={styles.emptyTitle}>No completed tasks yet</Text>
-            <Text style={styles.emptyText}>
+            <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>No completed tasks yet</Text>
+            <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
               Your completed reminders will appear here as you finish them.
             </Text>
           </View>
         ) : (
           dateKeys.map((dateKey) => (
             <View key={dateKey} style={styles.dateGroup}>
-              <Text style={styles.dateLabel}>{dateKey}</Text>
+              <Text style={[styles.dateLabel, { color: colors.textSecondary }]}>{dateKey}</Text>
               {groupedReminders[dateKey].map((reminder) => (
-                <View key={reminder.id} style={styles.historyCard}>
+                <View key={reminder.id} style={[styles.historyCard, { backgroundColor: colors.card }]}>
+                  {/* Gradient border */}
+                  <LinearGradient
+                    colors={colors.cardGradient as unknown as readonly [string, string, ...string[]]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={styles.cardGradientBorder}
+                  />
                   <View style={styles.checkIcon}>
                     <Ionicons name="checkmark-circle" size={24} color={colors.completed} />
                   </View>
                   <View style={styles.historyContent}>
-                    <Text style={styles.historyTitle} numberOfLines={2}>
+                    <Text style={[styles.historyTitle, { color: colors.textPrimary }]} numberOfLines={2}>
                       {reminder.title}
                     </Text>
-                    <Text style={styles.historyTime}>
+                    <Text style={[styles.historyTime, { color: colors.textSecondary }]}>
                       Completed at{' '}
                       {new Date(reminder.completed_at!).toLocaleTimeString('en-US', {
                         hour: 'numeric',
@@ -158,7 +169,7 @@ export default function HistoryScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    
   },
   loadingContainer: {
     flex: 1,
@@ -172,7 +183,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: fontSize.xxxl,
     fontWeight: fontWeight.bold,
-    color: colors.textPrimary,
+    
   },
   content: {
     flex: 1,
@@ -187,19 +198,26 @@ const styles = StyleSheet.create({
   dateLabel: {
     fontSize: fontSize.sm,
     fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
+    
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: spacing.sm,
   },
   historyCard: {
-    backgroundColor: colors.card,
     borderRadius: borderRadius.lg,
     padding: spacing.md,
     marginBottom: spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
     ...shadows.card,
+    overflow: 'hidden',
+  },
+  cardGradientBorder: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 3,
   },
   checkIcon: {
     marginRight: spacing.md,
@@ -210,12 +228,12 @@ const styles = StyleSheet.create({
   historyTitle: {
     fontSize: fontSize.md,
     fontWeight: fontWeight.medium,
-    color: colors.textPrimary,
+    
     marginBottom: spacing.xs,
   },
   historyTime: {
     fontSize: fontSize.sm,
-    color: colors.textSecondary,
+    
   },
   emptyState: {
     flex: 1,
@@ -226,13 +244,13 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: fontSize.xl,
     fontWeight: fontWeight.semibold,
-    color: colors.textPrimary,
+    
     marginTop: spacing.md,
     marginBottom: spacing.xs,
   },
   emptyText: {
     fontSize: fontSize.md,
-    color: colors.textSecondary,
+    
     textAlign: 'center',
     paddingHorizontal: spacing.xl,
     lineHeight: 22,

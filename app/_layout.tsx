@@ -6,6 +6,7 @@ import * as Notifications from 'expo-notifications';
 import { setupNotificationCategories, handleNotificationAction } from '@/lib/notifications';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SubscriptionProvider } from '@/lib/subscription';
+import { ThemeProvider, useTheme } from '@/lib/themeContext';
 
 // Configure notification behavior
 Notifications.setNotificationHandler({
@@ -47,6 +48,17 @@ function NavigationHandler() {
 }
 
 export default function RootLayout() {
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemeProvider>
+        <ThemedApp />
+      </ThemeProvider>
+    </GestureHandlerRootView>
+  );
+}
+
+function ThemedApp() {
+  const { isDark } = useTheme();
   const notificationListener = useRef<Notifications.Subscription | undefined>(undefined);
   const responseListener = useRef<Notifications.Subscription | undefined>(undefined);
 
@@ -99,8 +111,8 @@ export default function RootLayout() {
   }, []);
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <StatusBar style="dark" />
+    <>
+      <StatusBar style={isDark ? "light" : "dark"} />
       <SimpleAuthProvider>
         <SubscriptionProvider>
           <NavigationHandler />
@@ -111,6 +123,6 @@ export default function RootLayout() {
           </Stack>
         </SubscriptionProvider>
       </SimpleAuthProvider>
-    </GestureHandlerRootView>
+    </>
   );
 }
