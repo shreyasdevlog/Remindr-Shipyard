@@ -177,13 +177,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   header: {
+    height: 80,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
+    justifyContent: 'center',
   },
   title: {
-    fontSize: fontSize.xxxl,
+    fontSize: 28,
     fontWeight: fontWeight.bold,
-    
   },
   content: {
     flex: 1,

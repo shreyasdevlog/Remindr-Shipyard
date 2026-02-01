@@ -1,9 +1,10 @@
 import { View, Text, StyleSheet, TouchableOpacity, Modal, Pressable } from 'react-native';
 import { BlurView } from 'expo-blur';
-import { colors, spacing, borderRadius, fontSize, fontWeight, shadows } from '@/lib/theme';
+import { getColors, spacing, borderRadius, fontSize, fontWeight, shadows } from '@/lib/theme';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown } from 'react-native-reanimated';
+import { useTheme } from '@/lib/themeContext';
 
 interface SnoozeOption {
   label: string;
@@ -23,6 +24,9 @@ interface SnoozeSheetProps {
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export function SnoozeSheet({ visible, onClose, onSelect, onUpgradeRequired, options }: SnoozeSheetProps) {
+  const { isDark } = useTheme();
+  const colors = getColors(isDark);
+
   const handleSelect = (option: SnoozeOption) => {
     if (option.isProFeature) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
@@ -47,7 +51,7 @@ export function SnoozeSheet({ visible, onClose, onSelect, onUpgradeRequired, opt
           entering={FadeIn.duration(200)}
           exiting={FadeOut.duration(200)}
         >
-          <BlurView intensity={20} tint="dark" style={StyleSheet.absoluteFill} />
+          <BlurView intensity={20} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
         </AnimatedPressable>
 
         <Animated.View
@@ -55,11 +59,11 @@ export function SnoozeSheet({ visible, onClose, onSelect, onUpgradeRequired, opt
           entering={SlideInDown.springify().damping(20)}
           exiting={SlideOutDown.duration(200)}
         >
-          <View style={styles.sheet}>
-            <View style={styles.handle} />
+          <View style={[styles.sheet, { backgroundColor: colors.card }]}>
+            <View style={[styles.handle, { backgroundColor: colors.divider }]} />
 
             <View style={styles.header}>
-              <Text style={styles.title}>Snooze until...</Text>
+              <Text style={[styles.title, { color: colors.textPrimary }]}>Snooze until...</Text>
               <TouchableOpacity onPress={onClose} style={styles.closeButton}>
                 <Ionicons name="close" size={24} color={colors.textSecondary} />
               </TouchableOpacity>
@@ -69,12 +73,13 @@ export function SnoozeSheet({ visible, onClose, onSelect, onUpgradeRequired, opt
               {options.map((option, index) => (
                 <TouchableOpacity
                   key={index}
-                  style={[styles.option, option.isProFeature && styles.optionLocked]}
+                  style={[styles.option, { backgroundColor: colors.background }, option.isProFeature && styles.optionLocked]}
                   onPress={() => handleSelect(option)}
                 >
                   <View style={styles.optionContent}>
                     <View style={[
                       styles.optionIconContainer,
+                      { backgroundColor: colors.card },
                       option.isProFeature && styles.optionIconContainerLocked
                     ]}>
                       <Ionicons
@@ -85,15 +90,16 @@ export function SnoozeSheet({ visible, onClose, onSelect, onUpgradeRequired, opt
                     </View>
                     <Text style={[
                       styles.optionLabel,
+                      { color: option.isProFeature ? colors.textSecondary : colors.textPrimary },
                       option.isProFeature && styles.optionLabelLocked
                     ]}>
                       {option.label}
                     </Text>
                   </View>
                   {option.isProFeature ? (
-                    <View style={styles.proBadge}>
-                      <Ionicons name="star" size={14} color="#FFD700" />
-                      <Text style={styles.proText}>PRO</Text>
+                    <View style={[styles.proBadge, { backgroundColor: colors.background }]}>
+                      <Ionicons name="star" size={14} color={colors.proGold} />
+                      <Text style={[styles.proText, { color: colors.proGold }]}>PRO</Text>
                     </View>
                   ) : (
                     <Ionicons name="chevron-forward" size={20} color={colors.textTertiary} />
@@ -102,8 +108,8 @@ export function SnoozeSheet({ visible, onClose, onSelect, onUpgradeRequired, opt
               ))}
             </View>
 
-            <TouchableOpacity style={styles.cancelButton} onPress={onClose}>
-              <Text style={styles.cancelButtonText}>Cancel</Text>
+            <TouchableOpacity style={[styles.cancelButton, { backgroundColor: colors.background }]} onPress={onClose}>
+              <Text style={[styles.cancelButtonText, { color: colors.textSecondary }]}>Cancel</Text>
             </TouchableOpacity>
           </View>
         </Animated.View>
@@ -125,14 +131,12 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xl,
   },
   sheet: {
-    backgroundColor: colors.card,
     borderRadius: borderRadius.xl,
     ...shadows.overlay,
   },
   handle: {
     width: 36,
     height: 5,
-    backgroundColor: colors.border,
     borderRadius: borderRadius.full,
     alignSelf: 'center',
     marginTop: spacing.sm,
@@ -148,7 +152,6 @@ const styles = StyleSheet.create({
   title: {
     fontSize: fontSize.xl,
     fontWeight: fontWeight.semibold,
-    color: colors.textPrimary,
   },
   closeButton: {
     padding: spacing.xs,
@@ -173,7 +176,6 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: borderRadius.sm,
-    backgroundColor: colors.background,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: spacing.md,
@@ -181,34 +183,28 @@ const styles = StyleSheet.create({
   optionLabel: {
     fontSize: fontSize.md,
     fontWeight: fontWeight.medium,
-    color: colors.textPrimary,
   },
   cancelButton: {
     margin: spacing.lg,
     marginTop: spacing.md,
     padding: spacing.md,
     borderRadius: borderRadius.md,
-    backgroundColor: colors.background,
     alignItems: 'center',
   },
   cancelButtonText: {
     fontSize: fontSize.md,
     fontWeight: fontWeight.semibold,
-    color: colors.textPrimary,
   },
   optionLocked: {
     opacity: 0.6,
   },
   optionIconContainerLocked: {
-    backgroundColor: colors.divider,
   },
   optionLabelLocked: {
-    color: colors.textTertiary,
   },
   proBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.background,
     paddingHorizontal: spacing.sm,
     paddingVertical: 4,
     borderRadius: borderRadius.sm,
@@ -217,6 +213,5 @@ const styles = StyleSheet.create({
   proText: {
     fontSize: fontSize.xs,
     fontWeight: fontWeight.bold,
-    color: colors.textPrimary,
   },
 });

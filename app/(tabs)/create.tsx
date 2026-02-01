@@ -332,7 +332,7 @@ export default function CreateReminderScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-      <View style={styles.header}>
+      <View style={[styles.header, { borderBottomColor: colors.divider }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.closeButton}>
           <Ionicons name="close" size={28} color={colors.textPrimary} />
         </TouchableOpacity>
@@ -521,22 +521,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   header: {
+    height: 80,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-    
-    
+    borderBottomWidth: 0.5,
   },
   closeButton: {
     padding: spacing.xs,
   },
   headerTitle: {
-    fontSize: fontSize.lg,
+    fontSize: 20,
     fontWeight: fontWeight.semibold,
-    
   },
   content: {
     flex: 1,

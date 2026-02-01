@@ -1,47 +1,51 @@
-// REMINDR Design System - Premium Edition
+// REMINDR Design System - Premium Apple-Style Edition
 
-// Light Mode Colors
+// Light Mode Colors - Premium Things 3 Inspired
 const lightColors = {
-  background: '#F8F9FA',
+  background: '#fafafa',
   card: '#FFFFFF',
   accent: '#5856D6',
-  textPrimary: '#000000',
-  textSecondary: '#8E8E93',
-  textTertiary: '#C7C7CC',
+  textPrimary: '#1f1f1f',
+  textSecondary: '#666666',
+  textTertiary: '#999999',
   overdue: '#FF3B30',
   pending: '#5856D6',
   completed: '#34C759',
   border: '#E5E5EA',
   divider: '#F2F2F7',
   overlay: 'rgba(0, 0, 0, 0.5)',
-  glass: 'rgba(255, 255, 255, 0.2)',
+  glass: 'rgba(255, 255, 255, 0.15)',
   glassBorder: 'rgba(255, 255, 255, 0.3)',
-  dockGlass: 'rgba(255, 255, 255, 0.2)',
+  dockGlass: 'rgba(255, 255, 255, 0.15)',
   accentGlow: 'rgba(88, 86, 214, 0.3)',
   cardGradient: ['#5856D6', '#7C7AE8'],
   proGold: '#FFD700',
+  headerGradientStart: 'rgba(250, 250, 250, 0.0)',
+  headerGradientEnd: 'rgba(250, 250, 250, 0.05)',
 };
 
-// Dark Mode Colors
+// Dark Mode Colors - Premium Things 3 Dark Inspired
 const darkColors = {
-  background: '#1a1a1a',
-  card: '#2a2a2a',
+  background: '#0f0f0f',
+  card: '#1f1f1f',
   accent: '#7C7AE8',
   textPrimary: '#f5f5f5',
-  textSecondary: '#a0a0a0',
-  textTertiary: '#6a6a6a',
+  textSecondary: '#aaaaaa',
+  textTertiary: '#666666',
   overdue: '#FF453A',
   pending: '#7C7AE8',
   completed: '#32D74B',
-  border: '#3a3a3a',
-  divider: '#2f2f2f',
+  border: 'rgba(255, 255, 255, 0.08)',
+  divider: 'rgba(255, 255, 255, 0.05)',
   overlay: 'rgba(0, 0, 0, 0.7)',
-  glass: 'rgba(42, 42, 42, 0.8)',
+  glass: 'rgba(0, 0, 0, 0.2)',
   glassBorder: 'rgba(255, 255, 255, 0.1)',
-  dockGlass: 'rgba(42, 42, 42, 0.8)',
+  dockGlass: 'rgba(0, 0, 0, 0.2)',
   accentGlow: 'rgba(124, 122, 232, 0.4)',
   cardGradient: ['#7C7AE8', '#9F9DF0'],
   proGold: '#FFD700',
+  headerGradientStart: 'rgba(15, 15, 15, 0.0)',
+  headerGradientEnd: 'rgba(15, 15, 15, 0.05)',
 };
 
 // Export function to get colors based on theme
@@ -60,10 +64,11 @@ export const spacing = {
 };
 
 export const borderRadius = {
-  sm: 8,
+  sm: 12,
   md: 12,
-  lg: 16,
-  xl: 20,
+  lg: 12,
+  xl: 12,
+  xxl: 16,
   full: 9999,
 };
 
@@ -88,23 +93,23 @@ export const fontWeight = {
 export const shadows = {
   card: {
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    elevation: 2,
   },
   dock: {
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 16,
-    elevation: 8,
+    shadowOffset: { width: 0, height: -8 },
+    shadowOpacity: 0.15,
+    shadowRadius: 24,
+    elevation: 10,
   },
   overlay: {
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 20,
-    elevation: 10,
+    shadowOpacity: 0.2,
+    shadowRadius: 24,
+    elevation: 12,
   },
 };

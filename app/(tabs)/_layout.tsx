@@ -24,7 +24,7 @@ interface DockButtonProps {
 }
 
 function DockButton({ route, icon, isActive, onPress, isAddButton, colors }: DockButtonProps) {
-  const scale = useSharedValue(1);
+  const scale = useSharedValue(isActive ? 1.15 : 1);
   const opacity = useSharedValue(isActive ? 1 : 0.6);
 
   const animatedStyle = useAnimatedStyle(() => ({
@@ -33,20 +33,20 @@ function DockButton({ route, icon, isActive, onPress, isAddButton, colors }: Doc
   }));
 
   const glowStyle = useAnimatedStyle(() => ({
-    opacity: isActive ? 0.4 : 0,
-    transform: [{ scale: scale.value }],
+    opacity: isActive ? 0.5 : 0,
+    transform: [{ scale: scale.value * 1.1 }],
   }));
 
   const handlePress = () => {
-    scale.value = withSpring(1.1, {
+    scale.value = withSpring(1.2, {
       damping: 15,
-      stiffness: 300,
+      stiffness: 400,
     });
 
     setTimeout(() => {
-      scale.value = withSpring(isActive ? 1.1 : 1, {
+      scale.value = withSpring(isActive ? 1.15 : 1, {
         damping: 15,
-        stiffness: 300,
+        stiffness: 400,
       });
     }, 100);
 
@@ -55,9 +55,9 @@ function DockButton({ route, icon, isActive, onPress, isAddButton, colors }: Doc
 
   // Update scale when active state changes
   React.useEffect(() => {
-    scale.value = withSpring(isActive ? 1.1 : 1, {
-      damping: 15,
-      stiffness: 300,
+    scale.value = withSpring(isActive ? 1.15 : 1, {
+      damping: 20,
+      stiffness: 400,
     });
     opacity.value = withTiming(isActive ? 1 : 0.6, { duration: 200 });
   }, [isActive, scale, opacity]);
@@ -66,7 +66,7 @@ function DockButton({ route, icon, isActive, onPress, isAddButton, colors }: Doc
     return (
       <TouchableOpacity onPress={handlePress} activeOpacity={0.7}>
         <Animated.View style={[styles.addButton, { backgroundColor: colors.accent }, animatedStyle]}>
-          <Ionicons name="add" size={32} color="#FFFFFF" />
+          <Ionicons name="add" size={36} color="#FFFFFF" />
         </Animated.View>
       </TouchableOpacity>
     );
@@ -74,23 +74,35 @@ function DockButton({ route, icon, isActive, onPress, isAddButton, colors }: Doc
 
   return (
     <TouchableOpacity onPress={handlePress} activeOpacity={0.7} style={styles.dockButtonContainer}>
-      {/* Glow effect for active button */}
+      {/* Liquid glass glow effect for active button */}
       {isActive && (
         <Animated.View
           style={[
             styles.glowEffect,
             {
               backgroundColor: colors.accentGlow,
+              shadowColor: colors.accent,
+              shadowOffset: { width: 0, height: 0 },
+              shadowOpacity: 0.6,
+              shadowRadius: 12,
             },
             glowStyle,
           ]}
         />
       )}
 
-      <Animated.View style={[styles.dockButton, animatedStyle]}>
+      <Animated.View
+        style={[
+          styles.dockButton,
+          {
+            backgroundColor: isActive ? colors.glass : 'transparent',
+          },
+          animatedStyle
+        ]}
+      >
         <Ionicons
           name={icon}
-          size={26}
+          size={28}
           color={isActive ? colors.accent : colors.textSecondary}
         />
       </Animated.View>
@@ -112,22 +124,22 @@ function FloatingDock() {
 
   const isActive = (route: string) => pathname === route;
 
-  // Calculate dock height with safe area
-  const dockHeight = 80;
-  const totalBottomPadding = Math.max(insets.bottom, 16);
+  // Calculate dock height with safe area (100px tall premium dock)
+  const dockHeight = 100;
+  const totalBottomPadding = Math.max(insets.bottom, 0);
 
   return (
     <View
       style={[
         styles.dockContainer,
         {
-          bottom: totalBottomPadding,
-          paddingBottom: Platform.OS === 'android' ? 0 : 0,
+          bottom: 0,
+          paddingBottom: totalBottomPadding,
         }
       ]}
     >
       <BlurView
-        intensity={Platform.OS === 'ios' ? 80 : 100}
+        intensity={Platform.OS === 'ios' ? 100 : 100}
         tint={isDark ? 'dark' : 'light'}
         style={[
           styles.dock,
@@ -201,23 +213,30 @@ export default function TabsLayout() {
 const styles = StyleSheet.create({
   dockContainer: {
     position: 'absolute',
-    left: spacing.lg,
-    right: spacing.lg,
+    left: 0,
+    right: 0,
     alignItems: 'center',
   },
   dock: {
     width: '100%',
-    borderRadius: borderRadius.xl,
+    borderTopLeftRadius: 12,
+    borderTopRightRadius: 12,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
     overflow: 'hidden',
-    borderWidth: 1,
+    borderTopWidth: 0.5,
+    borderLeftWidth: 0,
+    borderRightWidth: 0,
+    borderBottomWidth: 0,
     ...shadows.dock,
   },
   dockContent: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-around',
-    paddingHorizontal: spacing.lg,
+    justifyContent: 'space-evenly',
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.sm,
   },
   dockButtonContainer: {
     alignItems: 'center',
@@ -225,18 +244,23 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   dockButton: {
-    width: 52,
-    height: 52,
+    width: 56,
+    height: 56,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: borderRadius.full,
+    borderRadius: 12,
   },
   glowEffect: {
     position: 'absolute',
-    width: 52,
-    height: 52,
-    borderRadius: borderRadius.full,
-    ...(Platform.OS === 'ios' ? shadows.card : { elevation: 8 }),
+    width: 56,
+    height: 56,
+    borderRadius: 12,
+    ...(Platform.OS === 'ios' ? {
+      shadowColor: '#5856D6',
+      shadowOffset: { width: 0, height: 0 },
+      shadowOpacity: 0.6,
+      shadowRadius: 16,
+    } : { elevation: 10 }),
   },
   addButton: {
     width: 64,
@@ -244,6 +268,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: borderRadius.full,
-    ...(Platform.OS === 'ios' ? shadows.overlay : { elevation: 10 }),
+    ...(Platform.OS === 'ios' ? shadows.overlay : { elevation: 12 }),
   },
 });

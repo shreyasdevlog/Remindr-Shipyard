@@ -273,19 +273,43 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-      <View style={styles.header}>
-        <View>
-          <Text style={[styles.logo, { color: colors.textPrimary }]}>REMINDR</Text>
-          <View style={styles.taglineRow}>
-            <Text style={[styles.tagline, { color: colors.textSecondary }]}>Your life, synced.</Text>
-            {!isGuest && lastSyncTime && (
-              <Text style={[styles.syncStatus, { color: colors.textTertiary }]}>
-                {' • Synced '}{formatSyncTime(lastSyncTime)}
-              </Text>
-            )}
+      {/* Premium Apple-Style Header */}
+      <LinearGradient
+        colors={[colors.headerGradientStart, colors.headerGradientEnd] as unknown as readonly [string, string, ...string[]]}
+        style={styles.headerGradient}
+      >
+        <View style={styles.header}>
+          <View style={styles.headerLeft}>
+            <Text style={[styles.logo, { color: colors.accent }]}>REMINDR</Text>
+            <View style={styles.taglineRow}>
+              <Text style={[styles.tagline, { color: colors.textSecondary }]}>Your life, synced.</Text>
+              {!isGuest && lastSyncTime && (
+                <Text style={[styles.syncStatus, { color: colors.textTertiary }]}>
+                  {' • '}{formatSyncTime(lastSyncTime)}
+                </Text>
+              )}
+            </View>
+          </View>
+          <View style={styles.headerRight}>
+            {isGuest ? (
+              <TouchableOpacity
+                style={[styles.signInButton, { borderColor: colors.accent }]}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  router.push('/(auth)/login');
+                }}
+              >
+                <Text style={[styles.signInText, { color: colors.accent }]}>Sign In</Text>
+              </TouchableOpacity>
+            ) : isPro ? (
+              <View style={[styles.proBadge, { backgroundColor: colors.accent }]}>
+                <Ionicons name="star" size={14} color="#FFFFFF" />
+                <Text style={styles.proBadgeText}>Pro</Text>
+              </View>
+            ) : null}
           </View>
         </View>
-      </View>
+      </LinearGradient>
 
       <ScrollView
         style={styles.content}
@@ -500,28 +524,65 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  headerGradient: {
+    paddingBottom: spacing.sm,
+  },
   header: {
+    height: 80,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  headerLeft: {
+    flex: 1,
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
   logo: {
-    fontSize: fontSize.xxl,
+    fontSize: 28,
     fontWeight: fontWeight.bold,
     letterSpacing: -0.5,
   },
   taglineRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 2,
+    marginTop: 4,
   },
   tagline: {
-    fontSize: fontSize.sm,
+    fontSize: 16,
+    fontWeight: fontWeight.medium,
   },
   syncStatus: {
     fontSize: fontSize.xs,
+    fontWeight: fontWeight.medium,
+  },
+  signInButton: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: borderRadius.md,
+    borderWidth: 1.5,
+  },
+  signInText: {
+    fontSize: fontSize.sm,
+    fontWeight: fontWeight.semibold,
+  },
+  proBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    borderRadius: borderRadius.md,
+  },
+  proBadgeText: {
+    color: '#FFFFFF',
+    fontSize: fontSize.xs,
+    fontWeight: fontWeight.bold,
   },
   content: {
     flex: 1,

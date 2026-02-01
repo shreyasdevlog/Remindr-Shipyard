@@ -1,11 +1,12 @@
 import { View, Text, StyleSheet, TouchableOpacity, Modal, ActivityIndicator } from 'react-native';
 import { BlurView } from 'expo-blur';
-import { colors, spacing, borderRadius, fontSize, fontWeight, shadows } from '@/lib/theme';
+import { getColors, spacing, borderRadius, fontSize, fontWeight, shadows } from '@/lib/theme';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import { useSubscription } from '@/lib/subscription';
 import { useState } from 'react';
+import { useTheme } from '@/lib/themeContext';
 
 interface ProPaywallProps {
   visible: boolean;
@@ -15,6 +16,8 @@ interface ProPaywallProps {
 
 export function ProPaywall({ visible, onClose, onSuccess }: ProPaywallProps) {
   const { offerings, purchasePackage, restorePurchases } = useSubscription();
+  const { isDark } = useTheme();
+  const colors = getColors(isDark);
   const [purchasing, setPurchasing] = useState(false);
   const [restoring, setRestoring] = useState(false);
 
@@ -62,10 +65,10 @@ export function ProPaywall({ visible, onClose, onSuccess }: ProPaywallProps) {
         entering={FadeIn.duration(300)}
         exiting={FadeOut.duration(200)}
       >
-        <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} />
+        <BlurView intensity={40} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
 
         <Animated.View
-          style={styles.container}
+          style={[styles.container, { backgroundColor: colors.card }]}
           entering={SlideInDown.springify().damping(20).stiffness(90)}
           exiting={SlideOutDown.duration(200)}
         >
@@ -75,18 +78,18 @@ export function ProPaywall({ visible, onClose, onSuccess }: ProPaywallProps) {
             onPress={handleContinueFree}
             disabled={purchasing || restoring}
           >
-            <View style={styles.closeButtonCircle}>
+            <View style={[styles.closeButtonCircle, { backgroundColor: colors.background }]}>
               <Ionicons name="close" size={24} color={colors.textSecondary} />
             </View>
           </TouchableOpacity>
 
           {/* Header */}
           <View style={styles.header}>
-            <View style={styles.iconContainer}>
-              <Ionicons name="star" size={48} color="#FFD700" />
+            <View style={[styles.iconContainer, { backgroundColor: colors.background }]}>
+              <Ionicons name="star" size={48} color={colors.proGold} />
             </View>
-            <Text style={styles.title}>Unlock Pro</Text>
-            <Text style={styles.subtitle}>Your life, synced across all devices</Text>
+            <Text style={[styles.title, { color: colors.textPrimary }]}>Unlock Pro</Text>
+            <Text style={[styles.subtitle, { color: colors.textSecondary }]}>Your life, synced across all devices</Text>
           </View>
 
           {/* Benefits */}
@@ -109,22 +112,22 @@ export function ProPaywall({ visible, onClose, onSuccess }: ProPaywallProps) {
           </View>
 
           {/* Pricing */}
-          <View style={styles.pricingCard}>
+          <View style={[styles.pricingCard, { backgroundColor: colors.background, borderColor: colors.accent }]}>
             <View style={styles.pricingHeader}>
-              <Text style={styles.pricingTitle}>Monthly Subscription</Text>
+              <Text style={[styles.pricingTitle, { color: colors.textPrimary }]}>Monthly Subscription</Text>
               <View style={styles.priceContainer}>
-                <Text style={styles.price}>$4.99</Text>
-                <Text style={styles.priceUnit}>/mo</Text>
+                <Text style={[styles.price, { color: colors.accent }]}>$4.99</Text>
+                <Text style={[styles.priceUnit, { color: colors.textSecondary }]}>/mo</Text>
               </View>
             </View>
-            <Text style={styles.pricingDetails}>
+            <Text style={[styles.pricingDetails, { color: colors.textSecondary }]}>
               Cancel anytime • Instant access • Secure payment
             </Text>
           </View>
 
           {/* Primary CTA */}
           <TouchableOpacity
-            style={[styles.upgradeButton, (purchasing || restoring) && styles.upgradeButtonDisabled]}
+            style={[styles.upgradeButton, { backgroundColor: colors.accent }, (purchasing || restoring) && styles.upgradeButtonDisabled]}
             onPress={handlePurchase}
             disabled={purchasing || restoring || offerings.length === 0}
           >
@@ -145,7 +148,7 @@ export function ProPaywall({ visible, onClose, onSuccess }: ProPaywallProps) {
               onPress={handleContinueFree}
               disabled={purchasing || restoring}
             >
-              <Text style={styles.secondaryButtonText}>Continue free</Text>
+              <Text style={[styles.secondaryButtonText, { color: colors.textSecondary }]}>Continue free</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -156,13 +159,13 @@ export function ProPaywall({ visible, onClose, onSuccess }: ProPaywallProps) {
               {restoring ? (
                 <ActivityIndicator color={colors.accent} size="small" />
               ) : (
-                <Text style={styles.secondaryButtonText}>Restore purchases</Text>
+                <Text style={[styles.secondaryButtonText, { color: colors.textSecondary }]}>Restore purchases</Text>
               )}
             </TouchableOpacity>
           </View>
 
           {/* Legal */}
-          <Text style={styles.legal}>
+          <Text style={[styles.legal, { color: colors.textTertiary }]}>
             Subscription automatically renews unless cancelled. Terms of Service and Privacy Policy apply.
           </Text>
         </Animated.View>
@@ -180,19 +183,22 @@ function BenefitItem({
   title: string;
   description: string;
 }) {
+  const { isDark } = useTheme();
+  const colors = getColors(isDark);
+
   return (
     <View style={styles.benefitItem}>
       <View style={styles.benefitIconContainer}>
-        <View style={styles.checkmarkCircle}>
+        <View style={[styles.checkmarkCircle, { backgroundColor: colors.accent }]}>
           <Ionicons name="checkmark" size={16} color="#FFFFFF" />
         </View>
       </View>
       <View style={styles.benefitContent}>
         <View style={styles.benefitHeader}>
           <Ionicons name={icon as any} size={18} color={colors.accent} />
-          <Text style={styles.benefitTitle}>{title}</Text>
+          <Text style={[styles.benefitTitle, { color: colors.textPrimary }]}>{title}</Text>
         </View>
-        <Text style={styles.benefitDescription}>{description}</Text>
+        <Text style={[styles.benefitDescription, { color: colors.textSecondary }]}>{description}</Text>
       </View>
     </View>
   );
@@ -208,7 +214,6 @@ const styles = StyleSheet.create({
   container: {
     width: '100%',
     maxWidth: 500,
-    backgroundColor: colors.card,
     borderRadius: borderRadius.xl,
     padding: spacing.xl,
     ...shadows.overlay,
@@ -223,7 +228,6 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: borderRadius.full,
-    backgroundColor: colors.background,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -235,7 +239,6 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: borderRadius.full,
-    backgroundColor: colors.background,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.md,
@@ -244,12 +247,10 @@ const styles = StyleSheet.create({
   title: {
     fontSize: fontSize.display,
     fontWeight: fontWeight.bold,
-    color: colors.textPrimary,
     marginBottom: spacing.xs,
   },
   subtitle: {
     fontSize: fontSize.md,
-    color: colors.textSecondary,
     textAlign: 'center',
   },
   benefits: {
@@ -267,7 +268,6 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: borderRadius.full,
-    backgroundColor: colors.completed,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -283,20 +283,16 @@ const styles = StyleSheet.create({
   benefitTitle: {
     fontSize: fontSize.md,
     fontWeight: fontWeight.semibold,
-    color: colors.textPrimary,
   },
   benefitDescription: {
     fontSize: fontSize.sm,
-    color: colors.textSecondary,
     lineHeight: 20,
   },
   pricingCard: {
-    backgroundColor: colors.background,
     borderRadius: borderRadius.lg,
     padding: spacing.md,
     marginBottom: spacing.lg,
     borderWidth: 2,
-    borderColor: colors.accent,
   },
   pricingHeader: {
     flexDirection: 'row',
@@ -307,7 +303,6 @@ const styles = StyleSheet.create({
   pricingTitle: {
     fontSize: fontSize.md,
     fontWeight: fontWeight.semibold,
-    color: colors.textPrimary,
   },
   priceContainer: {
     flexDirection: 'row',
@@ -316,20 +311,16 @@ const styles = StyleSheet.create({
   price: {
     fontSize: fontSize.xxl,
     fontWeight: fontWeight.bold,
-    color: colors.accent,
   },
   priceUnit: {
     fontSize: fontSize.md,
     fontWeight: fontWeight.medium,
-    color: colors.textSecondary,
     marginLeft: spacing.xs,
   },
   pricingDetails: {
     fontSize: fontSize.xs,
-    color: colors.textSecondary,
   },
   upgradeButton: {
-    backgroundColor: colors.accent,
     borderRadius: borderRadius.md,
     padding: spacing.md,
     flexDirection: 'row',
@@ -363,11 +354,9 @@ const styles = StyleSheet.create({
   secondaryButtonText: {
     fontSize: fontSize.sm,
     fontWeight: fontWeight.medium,
-    color: colors.accent,
   },
   legal: {
     fontSize: fontSize.xs,
-    color: colors.textTertiary,
     textAlign: 'center',
     lineHeight: 16,
   },

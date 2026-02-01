@@ -202,8 +202,15 @@ export default function SettingsScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
+      {/* Premium Apple-Style Header */}
       <View style={styles.header}>
         <Text style={[styles.title, { color: colors.textPrimary }]}>Settings</Text>
+        {!isGuest && isPro && (
+          <View style={[styles.proBadge, { backgroundColor: colors.accent }]}>
+            <Ionicons name="star" size={14} color="#FFFFFF" />
+            <Text style={styles.proBadgeText}>Pro</Text>
+          </View>
+        )}
       </View>
 
       <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
@@ -530,13 +537,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   header: {
+    height: 80,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
   title: {
-    fontSize: fontSize.xxxl,
+    fontSize: 28,
     fontWeight: fontWeight.bold,
-    
+  },
+  proBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    borderRadius: borderRadius.md,
+  },
+  proBadgeText: {
+    color: '#FFFFFF',
+    fontSize: fontSize.xs,
+    fontWeight: fontWeight.bold,
   },
   content: {
     flex: 1,
